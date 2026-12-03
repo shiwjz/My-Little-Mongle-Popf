@@ -11,19 +11,24 @@ import common.Protocol;
 import javax.swing.*;
 import java.awt.*;
 import java.io.IOException;
+import java.util.List;
 
 /**
- * 로그인 창. 서버 주소와 닉네임을 입력하고 [접속]을 누르면
+ * 로그인 창. 서버 주소·포트와 닉네임을 입력하고 [접속]을 누르면
  *   1) 서버에 연결 -> 2) "/LOGIN 닉네임" 전송
  *   3) "/LOGIN_OK" 가 오면 메인 창으로 넘어가고, "/LOGIN_FAIL 이유" 가 오면 이유를 보여주고 다시 입력받는다.
+ * [서버 찾기]를 누르면 같은 와이파이의 서버를 UDP 로 찾아서 주소·포트를 채운다 (ServerFinder).
+ * 게임 중 서버와 연결이 끊기면 offerReconnect() 로 다시 접속할지 묻고, 이 창을 다시 띄운다.
  */
 public class LoginFrame extends JFrame {
 
     private static final long serialVersionUID = 1L;
 
     private final JTextField hostField = new JTextField(Protocol.DEFAULT_HOST, 14);
+    private final JTextField portField = new JTextField(String.valueOf(Protocol.PORT), 6);
     private final JTextField nicknameField = new JTextField(14);
     private final JButton connectButton = new JButton("접속");
+    private final JButton findButton = new JButton("서버 찾기");
     private final JLabel statusLabel = new JLabel(" ");
 
     public LoginFrame() {
@@ -45,7 +50,15 @@ public class LoginFrame extends JFrame {
         c.gridx = 1;
         form.add(hostField, c);
 
+        c.gridx = 2;
+        form.add(findButton, c);
+
         c.gridx = 0; c.gridy = 1;
+        form.add(new JLabel("포트"), c);
+        c.gridx = 1;
+        form.add(portField, c);
+
+        c.gridx = 0; c.gridy = 2;
         form.add(new JLabel("닉네임"), c);
         c.gridx = 1;
         form.add(nicknameField, c);
@@ -69,9 +82,80 @@ public class LoginFrame extends JFrame {
 
         connectButton.addActionListener(e -> tryLogin());  // 버튼(엔터) 이벤트 처리
         nicknameField.addActionListener(e -> tryLogin()); // 엔터로도 접속
+        findButton.addActionListener(e -> findServer());  // [서버 찾기] 버튼 클릭 이벤트 처리
 
         pack();
         setLocationRelativeTo(null);
+    }
+
+    /** 다시 접속할 때: 예전에 쓰던 서버 주소·포트·닉네임을 채워서 연다 */
+    public LoginFrame(String host, int port, String nickname, String message) {
+        this();
+        hostField.setText(host);
+        portField.setText(String.valueOf(port));
+        nicknameField.setText(nickname);
+        statusLabel.setText(message);
+    }
+
+    /** [서버 찾기]: UDP 로 같은 와이파이의 서버를 찾아서 주소·포트를 채운다 */
+    private void findServer() {
+        setInputEnabled(false);
+        statusLabel.setText("같은 와이파이에서 서버를 찾는 중...");
+        new Thread(() -> {  // UDP 답장을 기다리는 동안 화면이 멈추지 않게 별도 스레드에서
+            List<ServerFinder.Found> found;
+            try {
+                found = ServerFinder.find();
+            } catch (IOException e) {
+                SwingUtilities.invokeLater(() -> {  // EDT(이벤트 디스패치 스레드)에서 실행
+                    statusLabel.setText("서버를 찾지 못했어요: " + e.getMessage());
+                    setInputEnabled(true);
+                });
+                return;
+            }
+            SwingUtilities.invokeLater(() -> showFound(found));
+        }, "find-server").start();  // 스레드 실행
+    }
+
+    /** 찾은 서버를 채운다. 여러 개면 고르게 한다 */
+    private void showFound(List<ServerFinder.Found> found) {
+        setInputEnabled(true);
+        if (found.isEmpty()) {
+            statusLabel.setText("서버를 못 찾았어요. 서버 컴퓨터의 IP 를 직접 입력하세요.");
+            return;
+        }
+        ServerFinder.Found pick = found.get(0);
+        if (found.size() > 1) {
+            Object choice = JOptionPane.showInputDialog(this, "서버가 " + found.size() + "개 있어요. 접속할 서버를 고르세요.",
+                    "서버 찾기", JOptionPane.QUESTION_MESSAGE, null, found.toArray(), found.get(0));  // 대화상자 띄우기
+            if (choice == null) {
+                statusLabel.setText(" ");
+                return;
+            }
+            pick = (ServerFinder.Found) choice;
+        }
+        hostField.setText(pick.host);
+        portField.setText(String.valueOf(pick.port));
+        statusLabel.setText("서버를 찾았어요: " + pick);
+        nicknameField.requestFocusInWindow();  // 바로 닉네임을 칠 수 있게 포커스
+    }
+
+    /**
+     * 게임 중 서버와 연결이 끊겼을 때 (수신 스레드에서 불림).
+     * 다시 접속할지 묻고, [다시 접속]이면 메인 창을 닫고 로그인 창을 다시 띄운다.
+     */
+    public static void offerReconnect(JFrame main, String host, int port, String nickname) {
+        SwingUtilities.invokeLater(() -> {  // EDT(이벤트 디스패치 스레드)에서 실행
+            Object[] options = {"다시 접속", "종료"};
+            int answer = JOptionPane.showOptionDialog(main,
+                    "서버와 연결이 끊어졌어요.\n(서버가 꺼졌거나 인터넷 연결이 끊겼을 수 있어요)",
+                    "연결 끊김", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+            main.dispose();
+            if (answer == 0) {
+                new LoginFrame(host, port, nickname, "서버가 켜져 있는지 확인하고 다시 접속하세요.").setVisible(true);
+            } else {
+                System.exit(0);
+            }
+        });
     }
 
     private void tryLogin() {
@@ -85,21 +169,28 @@ public class LoginFrame extends JFrame {
         if (host.isEmpty()) {
             host = Protocol.DEFAULT_HOST;
         }
+        int port;
+        try {
+            port = Integer.parseInt(portField.getText().trim());  // 입력한 포트 번호
+        } catch (NumberFormatException e) {  // 숫자가 아닌 경우
+            statusLabel.setText("포트는 숫자로 입력하세요. (기본 " + Protocol.PORT + ")");
+            return;
+        }
 
         setInputEnabled(false);
         statusLabel.setText("접속 중...");
 
         final String h = host;
         // 연결은 시간이 걸릴 수 있어서 화면(EDT)이 멈추지 않게 별도 스레드에서
-        new Thread(() -> connect(h, nickname), "login").start();  // 스레드 실행
+        new Thread(() -> connect(h, port, nickname), "login").start();  // 스레드 실행
     }
 
     // 서버에 접속 (네트워크는 시간이 걸리므로 화면이 멈추지 않게 별도 스레드에서 실행)
-    private void connect(String host, String nickname) {
+    private void connect(String host, int port, String nickname) {
         ServerConnection conn;
         try {
-            conn = new ServerConnection(host, Protocol.PORT);
-        } catch (IOException e) {
+            conn = new ServerConnection(host, port);
+        } catch (IOException e) {  // 서버가 꺼져 있거나 주소·포트가 틀린 경우
             SwingUtilities.invokeLater(() -> {  // EDT(이벤트 디스패치 스레드)에서 실행
                 statusLabel.setText("서버에 연결할 수 없어요: " + e.getMessage());
                 setInputEnabled(true);
@@ -146,7 +237,9 @@ public class LoginFrame extends JFrame {
 
     private void setInputEnabled(boolean enabled) {
         hostField.setEnabled(enabled);
+        portField.setEnabled(enabled);
         nicknameField.setEnabled(enabled);
         connectButton.setEnabled(enabled);
+        findButton.setEnabled(enabled);
     }
 }

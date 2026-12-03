@@ -38,6 +38,10 @@ public final class Protocol {
     public static final String CARE = "/CARE";
     /** 서버 -> 본인: /GROW BABY|ADULT (부화·성장했을 때, /POP 보다 먼저) */
     public static final String GROW = "/GROW";
+    /** 서버 -> 본인: /CARE_MSG 내용  (돌보기 결과 안내: 게이지 올랐는지, 몇 분 남았는지, 가득 찼는지) */
+    public static final String CARE_MSG = "/CARE_MSG";
+    /** 클라이언트 -> 서버: /TEST_ADULT  (테스트용: 지금 포프를 바로 성체로) */
+    public static final String TEST_ADULT = "/TEST_ADULT";
 
     // 광장 (예민)
     /** 클라이언트 -> 서버: 광장 입장 */

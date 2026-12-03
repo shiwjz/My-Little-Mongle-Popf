@@ -32,8 +32,13 @@ public class ServerConnection {
     // AI 도움을 받았음: 받은 메시지를 처리할 함수를 바꿔 끼울 수 있게 Consumer 사용
     private volatile Consumer<String> listener = line -> { };
     private volatile Runnable onDisconnect = () -> { };
+    private volatile boolean closedByMe = false;   // 내가 close() 로 끊었는지 (창을 닫을 때 등)
+    private final String host;
+    private final int port;
 
     public ServerConnection(String host, int port) throws IOException {
+        this.host = host;
+        this.port = port;
         socket = new Socket(host, port);  // 클라이언트 소켓 생성
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));  // 입력 스트림 (한 행씩 읽기)
         out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);  // 출력 스트림 (한 행씩 보내기)
@@ -48,13 +53,21 @@ public class ServerConnection {
         try {
             String line;
             while ((line = in.readLine()) != null) {  // 상대로부터 한 행의 문자열 받기
-                listener.accept(line);
+                try {
+                    listener.accept(line);
+                } catch (RuntimeException e) {
+                    // 메시지 하나를 처리하다 오류가 나도 수신 스레드는 계속 돌게 한다 (예외 처리)
+                    System.out.println("메시지 처리 오류: " + line + " (" + e + ")");
+                }
             }
         } catch (IOException e) {
-            // 소켓을 닫으면 여기로 온다
+            // 소켓을 닫거나 서버가 꺼지면 여기로 온다
         } finally {
-            close();
-            onDisconnect.run();
+            boolean byMe = closedByMe;
+            closeSocket();
+            if (!byMe) {
+                onDisconnect.run();   // 서버 쪽에서 끊긴 경우에만 알림
+            }
         }
     }
 
@@ -67,7 +80,7 @@ public class ServerConnection {
         this.listener = listener;
     }
 
-    /** 서버와 연결이 끊겼을 때 호출될 함수 */
+    /** 서버와 연결이 끊겼을 때 호출될 함수 (내가 close() 로 끊은 경우는 호출 안 됨) */
     public void setOnDisconnect(Runnable onDisconnect) {
         this.onDisconnect = onDisconnect;
     }
@@ -76,7 +89,21 @@ public class ServerConnection {
         return socket.isClosed();
     }
 
+    public String getHost() {
+        return host;
+    }
+
+    public int getPort() {
+        return port;
+    }
+
+    /** 내가 연결을 끊는다 (창을 닫을 때, 로그인 실패 때) */
     public void close() {
+        closedByMe = true;
+        closeSocket();
+    }
+
+    private void closeSocket() {
         try {
             if (!socket.isClosed()) {
                 socket.close();  // 소켓 닫기

@@ -106,7 +106,11 @@ public class MainFrame extends JFrame {
         plazaPanel.setAvatarClickListener(this::showAvatarMenu);
 
         // 돌보기 버튼 -> /CARE FEED|WASH|PET
-        carePanel.setCareSender(action -> conn.send(Protocol.CARE + " " + action));
+        carePanel.setCareSender(action -> {
+            homePanel.playCare(action);   // 밥 주기·씻기기·쓰다듬기 연출
+            conn.send(Protocol.CARE + " " + action);
+        });
+        carePanel.setTestAdultSender(() -> conn.send(Protocol.TEST_ADULT));   // 테스트용: 바로 성체로
 
         // 성정헌 작성: 오른쪽 채팅 칸 (CardLayout 으로 전체 채팅과 1:1 방을 바꿔 끼움)
         // 오른쪽: 전체 채팅 (1:1 방은 열릴 때 chatArea 에 추가됨)
@@ -122,7 +126,10 @@ public class MainFrame extends JFrame {
         friendPanel.setChatHandler(this::openDm);
 
         // 서버 연결이 끊기면 알려준다
-        conn.setOnDisconnect(() -> chatPanel.appendMessage("[시스템] 서버와 연결이 끊어졌습니다."));
+        conn.setOnDisconnect(() -> {
+            chatPanel.appendMessage("[시스템] 서버와 연결이 끊어졌습니다.");
+            LoginFrame.offerReconnect(this, conn.getHost(), conn.getPort(), nickname);  // 김예민 작성: 다시 접속할지 묻기
+        });
 
         // 창을 닫으면 /BYE 를 보내고 종료
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);  // 프레임 종료 버튼(X)을 클릭했을 때의 동작 설정
@@ -191,10 +198,11 @@ public class MainFrame extends JFrame {
                     myPop = pop;
                     homePanel.setPop(pop);
                     carePanel.setPop(pop);
-                    carePanel.setVisible(pop.stage != Pop.Stage.ADULT);   // 다 자라면 돌보기 칸을 숨김
                     plazaPanel.updateMyPop(pop);
                 });
             }
+        } else if (Protocol.is(line, Protocol.CARE_MSG)) {
+            chatPanel.appendMessage("[돌보기] " + Protocol.body(line, Protocol.CARE_MSG));
         } else if (Protocol.is(line, Protocol.GROW)) {
             // 부화·성장: /GROW BABY|ADULT  (바로 뒤에 /POP 이 온다)
             String stage = Protocol.body(line, Protocol.GROW);

@@ -22,6 +22,8 @@ import java.io.IOException;
  * - 배경: bg/home.png (200x192 도트 권장) 가 있으면 그걸 정수배로 키워서, 없으면 코드로 그린 방
  * - 포프: 서버에서 받은 Pop 의 단계(알/아기/성체)에 맞는 그림. 64 도트를 배경과 같은 배율로 키운다
  * - 부화·성장할 때: 알이 크게 흔들리다가 반짝이며 새 모습으로 바뀐다
+ * - 돌보기 연출 (effect 폴더 그림): 밥 주기 = 사탕을 포물선으로 던져서 냠냠,
+ *   씻기기 = 비누가 지그재그로 닦고 거품이 올라감, 쓰다듬기 = 손이 머리를 빙글빙글
  */
 public class HomePanel extends JPanel {
 
@@ -55,6 +57,17 @@ public class HomePanel extends JPanel {
     private BufferedImage nextSprite;  // 성장 연출 중에 바뀔 그림
 
     private long animStart = -1;       // 성장 연출 시작 시각 (-1 = 연출 없음)
+
+    // 돌보기 연출
+    private static final long FEED_MS = 1700;
+    private static final long WASH_MS = 3000;
+    private static final long PET_MS = 2400;
+    private final BufferedImage candyImg = loadEffect("candy");
+    private final BufferedImage soapImg = loadEffect("soap");
+    private final BufferedImage bubbleImg = loadEffect("bubble");
+    private final BufferedImage handImg = loadEffect("hand");
+    private String careAction = null;  // 지금 보여주는 돌보기 (FEED/WASH/PET), 없으면 null
+    private long careStart = 0;
     private double t = 0;              // 평소 흔들림 시간
 
     public HomePanel(String owner) {
@@ -89,6 +102,25 @@ public class HomePanel extends JPanel {
             sprite = img;
         }
         repaint();  // 화면 다시 그리기
+    }
+
+    // AI 도움을 받았음: effect 폴더의 연출 그림 읽기
+    private static BufferedImage loadEffect(String name) {
+        File f = PartCatalog.file("effect", name);
+        if (!f.isFile()) {
+            return null;
+        }
+        try {
+            return ImageIO.read(f);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** 돌보기 버튼을 누르면 호출 (FEED/WASH/PET). 연출을 처음부터 다시 시작한다 */
+    public void playCare(String action) {
+        careAction = action;
+        careStart = System.currentTimeMillis();
     }
 
     /** 서버에서 /GROW 를 받으면 호출 (/POP 보다 먼저 온다) */
@@ -156,11 +188,11 @@ public class HomePanel extends JPanel {
         int left = (pop.expGoal() - pop.exp + common.GrowthRule.EXP_PER_CARE - 1) / common.GrowthRule.EXP_PER_CARE;
         switch (pop.stage) {
             case EGG:
-                return "알을 돌봐주세요. 부화까지 " + left + "번!";
+                return "알을 돌봐주세요. 부화까지 " + left + "번! (같은 돌보기는 10분에 한 번 반영)";
             case BABY:
-                return "아기 포프예요. 다 자라기까지 " + left + "번!";
+                return "아기 포프예요. 다 자라기까지 " + left + "번! (같은 돌보기는 10분에 한 번 반영)";
             default:
-                return "다 자란 포프예요. 광장에서 청혼할 수 있어요.";
+                return "다 자란 포프예요. 광장에서 청혼할 수 있어요. 계속 돌봐줄 수도 있어요.";
         }
     }
 
@@ -200,10 +232,22 @@ public class HomePanel extends JPanel {
         int shadowW = size / 2 - bob * 2;
         g.fillOval(feetX - shadowW / 2, feetY - 6, shadowW, 12);
 
+        // 돌보기 연출 중 포프 움직임 (냠냠 통통 / 쓰다듬으면 좌우로 갸웃)
+        double squash = 1.0;
+        long ce = careAction == null ? -1 : now - careStart;
+        if (common.GrowthRule.FEED.equals(careAction) && ce >= 900 && ce < FEED_MS) {
+            squash = 1.0 - 0.08 * Math.abs(Math.sin((ce - 900) * 0.025));  // 씹을 때마다 납작
+        } else if (common.GrowthRule.PET.equals(careAction) && ce >= 0 && ce < PET_MS) {
+            tilt += Math.sin(ce * 0.012) * 0.06;
+        }
+        int drawH = (int) Math.round(size * squash);
+
         Graphics2D sg = (Graphics2D) g.create();
         sg.rotate(tilt, feetX, feetY);
-        sg.drawImage(sprite, sx, sy, size, size, null);  // 이미지 그리기
+        sg.drawImage(sprite, sx, sy + (size - drawH), size, drawH, null);  // 이미지 그리기 (발은 바닥에 붙인 채)
         sg.dispose();
+
+        drawCareEffect(g, feetX, feetY, size, now);
 
         // 반짝이
         if (elapsed >= SHAKE_MS) {
@@ -221,6 +265,168 @@ public class HomePanel extends JPanel {
                 int s = Math.max(2, size / 24);
                 g.fillRect(px - s / 2, py - s * 2, s, s * 4);
                 g.fillRect(px - s * 2, py - s / 2, s * 4, s);
+            }
+        }
+    }
+
+    // AI 도움을 받았음: 돌보기 연출 (포물선·지그재그·원 운동 계산)
+    private void drawCareEffect(Graphics2D g, int feetX, int feetY, int size, long now) {
+        if (careAction == null || pop == null) {
+            return;
+        }
+        long e = now - careStart;
+        double d = size / 64.0;   // 도트 1칸의 화면 크기
+        // 단계마다 머리·입 높이가 다르다 (발에서 위로 몇 도트인지)
+        int headUp = pop.stage == Pop.Stage.ADULT ? 44 : pop.stage == Pop.Stage.BABY ? 34 : 24;
+        int mouthUp = pop.stage == Pop.Stage.ADULT ? 28 : pop.stage == Pop.Stage.BABY ? 22 : 14;
+        int headY = feetY - (int) (headUp * d);
+        int mouthY = feetY - (int) (mouthUp * d);
+
+        switch (careAction) {
+            case common.GrowthRule.FEED:
+                if (e >= FEED_MS) {
+                    careAction = null;
+                    return;
+                }
+                drawFeed(g, e, feetX, mouthY, d);
+                break;
+            case common.GrowthRule.WASH:
+                if (e >= WASH_MS) {
+                    careAction = null;
+                    return;
+                }
+                drawWash(g, e, feetX, headY, feetY, d);
+                break;
+            case common.GrowthRule.PET:
+                if (e >= PET_MS) {
+                    careAction = null;
+                    return;
+                }
+                drawPet(g, e, feetX, headY, d);
+                break;
+            default:
+                careAction = null;
+        }
+    }
+
+    /** 밥 주기: 0~0.9초 사탕이 왼쪽 아래에서 포물선으로 날아와 입에 닿고, 그 뒤 작아지면서 냠냠 */
+    private void drawFeed(Graphics2D g, long e, int feetX, int mouthY, double d) {
+        int w = (int) (22 * d);
+        int startX = feetX - (int) (95 * d);
+        int startY = mouthY + (int) (30 * d);
+        int endX = feetX - (int) (6 * d);
+        if (e < 900) {
+            double p = e / 900.0;                                   // 0 -> 1
+            double x = startX + (endX - startX) * p;
+            double y = startY + (mouthY - startY) * p - 60 * d * 4 * p * (1 - p);  // 포물선 (가운데가 가장 높음)
+            drawItem(g, candyImg, x, y, w, p * Math.PI * 3);        // 날아가면서 빙글빙글
+        } else {
+            double p = (e - 900) / (double) (FEED_MS - 900);        // 0 -> 1
+            int cw = (int) (w * (1 - p));
+            if (cw > 2) {
+                drawItem(g, candyImg, endX, mouthY, cw, 0.4);       // 입에서 점점 작아짐
+            }
+            // 부스러기 + 하트
+            g.setColor(new Color(0xB3DCFF));
+            for (int i = 0; i < 6; i++) {
+                double ang = -Math.PI / 2 + (i - 2.5) * 0.45;
+                int r = (int) ((8 + 22 * p) * d);
+                int s = Math.max(2, (int) (2 * d));
+                g.fillRect(endX + (int) (Math.cos(ang) * r), mouthY + (int) (Math.sin(ang) * r), s, s);
+            }
+            drawHeart(g, feetX + (int) (14 * d), mouthY - (int) ((14 + 16 * p) * d), d, 1 - p);
+            g.setFont(getFont().deriveFont(Font.BOLD, (float) Math.max(12, 6 * d)));
+            g.setColor(new Color(255, 120, 160, (int) (255 * (1 - p * 0.7))));
+            g.drawString("냠냠", feetX + (int) (18 * d), mouthY - (int) (4 * d));
+        }
+    }
+
+    /** 씻기기: 비누가 머리부터 발까지 지그재그로 닦고, 지나간 자리에서 거품이 생겨 위로 떠오름 */
+    private void drawWash(Graphics2D g, long e, int feetX, int headY, int feetY, double d) {
+        long rub = 2000;   // 비누가 닦는 시간
+        // 거품: 0.15초마다 하나씩, 비누가 있던 자리에서 생겨서 1초 동안 떠오르며 사라짐
+        for (int i = 0; i < 13; i++) {
+            long born = i * 150L;
+            long age = e - born;
+            if (age < 0 || age > 1000) {
+                continue;
+            }
+            double[] at = soapPos(born / (double) rub, feetX, headY, feetY, d);
+            double a = age / 1000.0;
+            int bw = (int) ((8 + (i % 3) * 3) * d * (0.6 + 0.4 * a));
+            double bx = at[0] + Math.sin(i * 1.7 + a * 3) * 6 * d;
+            double by = at[1] - 26 * d * a;
+            drawItemAlpha(g, bubbleImg, bx, by, bw, (float) (1 - a * a));
+        }
+        if (e < rub) {
+            double[] at = soapPos(e / (double) rub, feetX, headY, feetY, d);
+            drawItem(g, soapImg, at[0], at[1], (int) (18 * d), Math.sin(e * 0.02) * 0.3);
+        }
+    }
+
+    /** 비누 위치: 위에서 아래로 내려오면서 좌우로 3번 왕복 (지그재그) */
+    private static double[] soapPos(double p, int feetX, int headY, int feetY, double d) {
+        p = Math.max(0, Math.min(1, p));
+        double x = feetX + Math.sin(p * Math.PI * 6) * 16 * d;
+        double y = headY + (feetY - 10 * d - headY) * p;
+        return new double[]{x, y};
+    }
+
+    /** 쓰다듬기: 손이 머리 위에서 빙글빙글 (타원), 끝날 때 하트 */
+    private void drawPet(Graphics2D g, long e, int feetX, int headY, double d) {
+        long circle = 1800;
+        if (e < circle) {
+            double ang = e / (double) circle * Math.PI * 2 * 2.5;   // 2바퀴 반
+            double x = feetX + 4 * d + Math.cos(ang) * 10 * d;
+            double y = headY - 6 * d + Math.sin(ang) * 3.5 * d;
+            drawItem(g, handImg, x, y, (int) (24 * d), Math.sin(ang) * 0.12);
+        }
+        if (e > circle - 400) {
+            double p = Math.min(1, (e - (circle - 400)) / 1000.0);
+            drawHeart(g, feetX - (int) (14 * d), headY - (int) ((8 + 18 * p) * d), d, 1 - p);
+            drawHeart(g, feetX + (int) (16 * d), headY - (int) ((14 + 18 * p) * d), d, 1 - p);
+        }
+    }
+
+    /** 연출 그림을 (cx, cy) 가운데에 너비 w 로, rot 만큼 돌려서 그린다. 그림이 없으면 동그라미 */
+    private static void drawItem(Graphics2D g, BufferedImage img, double cx, double cy, int w, double rot) {
+        drawItem(g, img, cx, cy, w, rot, 1f);
+    }
+
+    private static void drawItemAlpha(Graphics2D g, BufferedImage img, double cx, double cy, int w, float alpha) {
+        drawItem(g, img, cx, cy, w, 0, alpha);
+    }
+
+    private static void drawItem(Graphics2D g, BufferedImage img, double cx, double cy, int w, double rot, float alpha) {
+        if (w <= 0 || alpha <= 0) {
+            return;
+        }
+        Graphics2D ig = (Graphics2D) g.create();
+        ig.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1f, alpha)));
+        ig.rotate(rot, cx, cy);
+        if (img == null) {
+            ig.setColor(new Color(255, 255, 255, 200));
+            ig.fillOval((int) cx - w / 2, (int) cy - w / 2, w, w);
+        } else {
+            int h = w * img.getHeight() / img.getWidth();
+            ig.drawImage(img, (int) cx - w / 2, (int) cy - h / 2, w, h, null);  // 이미지 그리기
+        }
+        ig.dispose();
+    }
+
+    /** 도트 하트 (alpha: 1 = 진하게, 0 = 사라짐) */
+    private static void drawHeart(Graphics2D g, int x, int y, double d, double alpha) {
+        if (alpha <= 0) {
+            return;
+        }
+        int s = Math.max(2, (int) Math.round(d * 1.2));
+        String[] rows = {".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."};
+        g.setColor(new Color(255, 120, 170, (int) (255 * Math.min(1, alpha))));
+        for (int r = 0; r < rows.length; r++) {
+            for (int c = 0; c < rows[r].length(); c++) {
+                if (rows[r].charAt(c) == 'X') {
+                    g.fillRect(x + (c - 3) * s, y + (r - 3) * s, s, s);
+                }
             }
         }
     }

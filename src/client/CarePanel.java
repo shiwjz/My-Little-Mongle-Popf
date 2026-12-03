@@ -17,8 +17,9 @@ import java.io.File;
 import java.util.function.Consumer;
 
 /**
- * 집 화면 아래의 돌보기 버튼과 상태창. 다 자라면 더 키울 게 없으므로 MainFrame 이 이 패널을 숨긴다.
+ * 집 화면 아래의 돌보기 버튼과 상태창. 성체가 되어도 계속 돌볼 수 있다.
  * 버튼을 누르면 서버로 보낼 행동(FEED/WASH/PET)을 넘겨주기만 하고, 결과는 서버가 /POP 으로 알려준다.
+ * 상태가 100 이면 그 버튼은 눌리지 않는다 (쓰다듬기는 항상 가능). [테스트] 어른 되기 버튼은 시연·테스트용.
  *
  * 아이콘: icon/feed.png, icon/wash.png, icon/pet.png (16x16 권장) 가 있으면 버튼에 붙는다.
  */
@@ -29,6 +30,7 @@ public class CarePanel extends JPanel {
     private final JButton feedButton = makeButton("밥 주기", "feed");
     private final JButton washButton = makeButton("씻기기", "wash");
     private final JButton petButton = makeButton("쓰다듬기", "pet");
+    private final JButton testAdultButton = new JButton("[테스트] 어른 되기");
 
     private final JProgressBar hungerBar = makeBar(new Color(0xFFB37A));
     private final JProgressBar cleanBar = makeBar(new Color(0x8FCBFF));
@@ -37,17 +39,23 @@ public class CarePanel extends JPanel {
     private final JLabel expLabel = new JLabel("성장");
 
     private transient Consumer<String> careSender = a -> { };
+    private transient Runnable testAdultSender = () -> { };
+    private Pop pop;   // 지금 상태 (버튼을 누를 수 있는지 판단용)
 
     public CarePanel() {
         setLayout(new BorderLayout(8, 4));  // BorderLayout 배치관리자 사용
         setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
         setBackground(new Color(0xFFF0F5));
 
-        JPanel buttons = new JPanel(new GridLayout(1, 3, 8, 0));  // GridLayout 배치관리자 사용
+        JPanel buttons = new JPanel(new GridLayout(1, 4, 8, 0));  // GridLayout 배치관리자 사용
         buttons.setOpaque(false);
         buttons.add(feedButton);
         buttons.add(washButton);
         buttons.add(petButton);
+        buttons.add(testAdultButton);
+        testAdultButton.setForeground(new Color(0x9A7F8A));
+        testAdultButton.setFocusable(false);
+        testAdultButton.addActionListener(e -> testAdultSender.run());  // [테스트] 버튼 클릭 이벤트 처리
 
         feedButton.addActionListener(e -> careSender.accept(GrowthRule.FEED));  // 버튼(엔터) 이벤트 처리
         washButton.addActionListener(e -> careSender.accept(GrowthRule.WASH));  // 버튼(엔터) 이벤트 처리
@@ -55,7 +63,7 @@ public class CarePanel extends JPanel {
 
         JPanel bars = new JPanel(new GridLayout(2, 4, 6, 2));  // GridLayout 배치관리자 사용
         bars.setOpaque(false);
-        bars.add(new JLabel("배고픔"));
+        bars.add(new JLabel("배부름"));
         bars.add(hungerBar);
         bars.add(new JLabel("청결"));
         bars.add(cleanBar);
@@ -74,8 +82,14 @@ public class CarePanel extends JPanel {
         this.careSender = sender;
     }
 
+    /** [테스트] 어른 되기 버튼을 눌렀을 때 서버로 보내는 함수 연결 */
+    public void setTestAdultSender(Runnable sender) {
+        this.testAdultSender = sender;
+    }
+
     /** 서버에서 /POP 을 받을 때마다 호출 (EDT 에서) */
     public void setPop(Pop pop) {
+        this.pop = pop;
         hungerBar.setValue(pop.hunger);
         cleanBar.setValue(pop.clean);
         happyBar.setValue(pop.happy);
@@ -98,10 +112,14 @@ public class CarePanel extends JPanel {
         setButtonsEnabled(true);
     }
 
+    /** 상태가 100 이면 그 버튼은 못 누름 (쓰다듬기는 항상 가능) */
     private void setButtonsEnabled(boolean enabled) {
-        feedButton.setEnabled(enabled);
-        washButton.setEnabled(enabled);
+        feedButton.setEnabled(enabled && pop != null && GrowthRule.canCare(pop, GrowthRule.FEED));
+        washButton.setEnabled(enabled && pop != null && GrowthRule.canCare(pop, GrowthRule.WASH));
         petButton.setEnabled(enabled);
+        testAdultButton.setEnabled(enabled && pop != null && pop.stage != Pop.Stage.ADULT);
+        feedButton.setToolTipText(feedButton.isEnabled() ? null : "배가 가득 찼어요");
+        washButton.setToolTipText(washButton.isEnabled() ? null : "이미 깨끗해요");
     }
 
     // AI 도움을 받았음: 아이콘 그림을 읽어서 2배로 키워 버튼에 붙임

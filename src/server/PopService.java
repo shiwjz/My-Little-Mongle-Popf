@@ -33,7 +33,9 @@ import java.util.Random;
  *
  * 사용자마다 "지금 키우는 포프" 1마리 + "도감"(청혼으로 떠나보낸 포프들)을 가진다.
  * - 로그인: 저장된 포프를 불러오고, 없으면 랜덤 유전자의 알을 새로 만든다 -> /POP, /DEX 전송
- * - /CARE: 육성 규칙(GrowthRule)을 적용하고 저장한 뒤 -> (자라면 /GROW) -> /POP 전송
+ * - /CARE: 육성 규칙(GrowthRule)을 적용하고 저장한 뒤 -> /CARE_MSG 안내 -> (자라면 /GROW) -> /POP 전송
+ * - 1분마다 접속 중인 사람의 포프를 확인해서, 10분이 지났으면 상태를 5~30 떨어뜨리고 /POP 전송
+ * - /TEST_ADULT: 테스트용으로 바로 성체로
  * - startNewGeneration(): 청혼 성공. 지금 포프는 도감으로, 새 알을 키운다 (BreedService 에서 호출) -> /POP, /DEX
  *   도감의 포프는 보기만 하고 다시 키울 수 없다.
  * - 저장: data/(닉네임).txt (Properties 형식). 서버를 껐다 켜도 그대로 남는다.
@@ -63,6 +65,10 @@ public final class PopService {
             System.out.println("[포프] " + nickname + " 에게 새 알 지급: " + POPS.get(nickname).gene);
         }
         CLIENTS.put(nickname, client);
+        if (GrowthRule.decay(POPS.get(nickname), System.currentTimeMillis(), RANDOM)) {
+            save(nickname);   // 접속하지 않은 동안 떨어진 상태 반영
+        }
+        startDecayTimer();
         client.sendMessage(Protocol.POP + " " + POPS.get(nickname).toProtocol());
         client.sendMessage(dexLine(nickname));
     }
@@ -87,15 +93,90 @@ public final class PopService {
             return false;
         }
 
-        Pop.Stage grown = GrowthRule.apply(pop, action);
+        long now = System.currentTimeMillis();
+        GrowthRule.decay(pop, now, RANDOM);
+        GrowthRule.Result r = GrowthRule.apply(pop, action, now);
         save(nickname);
 
-        if (grown != null) {
-            client.sendMessage(Protocol.GROW + " " + grown.name());
-            System.out.println("[포프] " + nickname + " 의 포프가 " + grown.label + "(으)로 성장");
+        if (r.blocked) {
+            client.sendMessage(Protocol.CARE_MSG + " " + fullMessage(action));
+        } else if (r.gained) {
+            client.sendMessage(Protocol.CARE_MSG + " " + (pop.stage == Pop.Stage.EGG ? "부화" : "성장")
+                    + " 게이지 +" + GrowthRule.EXP_PER_CARE + "!");
+        } else if (pop.stage != Pop.Stage.ADULT) {
+            long min = (r.waitMs + 59_999) / 60_000;   // 올림해서 분으로
+            client.sendMessage(Protocol.CARE_MSG + " " + actionName(action) + "은(는) " + min
+                    + "분 뒤에 다시 성장 게이지에 반영돼요.");
+        }
+        if (r.grown != null) {
+            client.sendMessage(Protocol.GROW + " " + r.grown.name());
+            System.out.println("[포프] " + nickname + " 의 포프가 " + r.grown.label + "(으)로 성장");
         }
         client.sendMessage(Protocol.POP + " " + pop.toProtocol());
-        return grown != null;
+        return r.grown != null;
+    }
+
+    private static String actionName(String action) {
+        switch (action) {
+            case GrowthRule.FEED:
+                return "밥 주기";
+            case GrowthRule.WASH:
+                return "씻기기";
+            default:
+                return "쓰다듬기";
+        }
+    }
+
+    private static String fullMessage(String action) {
+        return GrowthRule.FEED.equals(action) ? "배가 가득 찼어요!" : "이미 깨끗해요!";
+    }
+
+    /** "/TEST_ADULT": 테스트용으로 지금 포프를 바로 성체로 만든다 */
+    public static void onTestAdult(ClientHandler client, String nickname) {
+        boolean changed = testAdultLocked(client, nickname);
+        if (changed) {
+            PlazaService.onPopChanged(nickname);   // 락을 풀고 나서 광장에 알림
+        }
+    }
+
+    private static synchronized boolean testAdultLocked(ClientHandler client, String nickname) {
+        Pop pop = POPS.get(nickname);
+        if (pop == null || pop.stage == Pop.Stage.ADULT) {
+            return false;
+        }
+        pop.stage = Pop.Stage.ADULT;
+        pop.exp = 0;
+        save(nickname);
+        client.sendMessage(Protocol.GROW + " " + Pop.Stage.ADULT.name());
+        client.sendMessage(Protocol.POP + " " + pop.toProtocol());
+        System.out.println("[포프] (테스트) " + nickname + " 의 포프를 성체로");
+        return true;
+    }
+
+    // AI 도움을 받았음: 1분마다 접속 중인 사람의 상태를 확인해서 10분이 지났으면 떨어뜨리고 알려줌
+    private static java.util.concurrent.ScheduledExecutorService decayTimer;
+
+    private static synchronized void startDecayTimer() {
+        if (decayTimer != null) {
+            return;
+        }
+        decayTimer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "pop-decay");
+            t.setDaemon(true);
+            return t;
+        });
+        decayTimer.scheduleAtFixedRate(PopService::decayOnline, 1, 1, java.util.concurrent.TimeUnit.MINUTES);
+    }
+
+    private static synchronized void decayOnline() {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, ClientHandler> e : CLIENTS.entrySet()) {
+            Pop pop = POPS.get(e.getKey());
+            if (pop != null && GrowthRule.decay(pop, now, RANDOM)) {
+                save(e.getKey());
+                e.getValue().sendMessage(Protocol.POP + " " + pop.toProtocol());
+            }
+        }
     }
 
     // AI 도움을 받았음: 청혼 성공 후 지금 포프를 도감으로 옮기고 새 알 키우기
@@ -191,6 +272,10 @@ public final class PopService {
         pop.hunger = Integer.parseInt(p.getProperty(prefix + "hunger", "50"));
         pop.clean = Integer.parseInt(p.getProperty(prefix + "clean", "50"));
         pop.happy = Integer.parseInt(p.getProperty(prefix + "happy", "50"));
+        pop.lastDecay = Long.parseLong(p.getProperty(prefix + "lastDecay", "0"));
+        pop.lastFeedGain = Long.parseLong(p.getProperty(prefix + "lastFeedGain", "0"));
+        pop.lastWashGain = Long.parseLong(p.getProperty(prefix + "lastWashGain", "0"));
+        pop.lastPetGain = Long.parseLong(p.getProperty(prefix + "lastPetGain", "0"));
         return pop;
     }
 
@@ -201,6 +286,10 @@ public final class PopService {
         p.setProperty(prefix + "clean", String.valueOf(pop.clean));
         p.setProperty(prefix + "happy", String.valueOf(pop.happy));
         p.setProperty(prefix + "gene", pop.gene.toString());
+        p.setProperty(prefix + "lastDecay", String.valueOf(pop.lastDecay));
+        p.setProperty(prefix + "lastFeedGain", String.valueOf(pop.lastFeedGain));
+        p.setProperty(prefix + "lastWashGain", String.valueOf(pop.lastWashGain));
+        p.setProperty(prefix + "lastPetGain", String.valueOf(pop.lastPetGain));
     }
 
     private static void save(String nickname) {

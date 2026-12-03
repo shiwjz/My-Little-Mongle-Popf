@@ -27,10 +27,18 @@ public class Pop {
 
     public Stage stage = Stage.EGG;
     public int exp = 0;
-    public int hunger = GrowthRule.START_STAT;   // 높을수록 배고픔
+    public int hunger = GrowthRule.START_STAT;   // 배부름: 높을수록 배부름 (밥 주기로 오름)
     public int clean = GrowthRule.START_STAT;    // 높을수록 깨끗함
     public int happy = GrowthRule.START_STAT;    // 높을수록 행복함
     public Gene gene;
+
+    // 아래는 서버만 쓰는 시각 (프로토콜로는 안 보냄, 파일에는 저장)
+    /** 마지막으로 상태가 떨어진 시각 */
+    public long lastDecay = 0;
+    /** 돌보기별로 마지막으로 성장 게이지에 반영된 시각 */
+    public long lastFeedGain = 0;
+    public long lastWashGain = 0;
+    public long lastPetGain = 0;
 
     public Pop(Gene gene) {
         this.gene = gene;
@@ -57,6 +65,23 @@ public class Pop {
             return p;
         } catch (IllegalArgumentException e) {
             return null;
+        }
+    }
+
+    public long lastGain(String action) {
+        if (GrowthRule.FEED.equals(action)) {
+            return lastFeedGain;
+        }
+        return GrowthRule.WASH.equals(action) ? lastWashGain : lastPetGain;
+    }
+
+    public void setLastGain(String action, long time) {
+        if (GrowthRule.FEED.equals(action)) {
+            lastFeedGain = time;
+        } else if (GrowthRule.WASH.equals(action)) {
+            lastWashGain = time;
+        } else {
+            lastPetGain = time;
         }
     }
 
