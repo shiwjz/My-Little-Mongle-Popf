@@ -183,6 +183,12 @@ public class ClientHandler implements Runnable {
                     }
                     String targetName = parts[0];
                     String content = parts[1];
+
+                    // 성정헌 작성: 자기 자신에게 귓속말 보내기 방지
+                    if (nickname.equals(targetName)) {
+                        sendMessage("[시스템] 자기 자신에게는 귓속말할 수 없어요.");
+                        continue;
+                    }
                     ClientHandler target = ChatServer.findClient(targetName);
                     if (target == null) {
                         sendMessage("[시스템] 존재하지 않는 닉네임입니다: " + targetName);
