@@ -1,3 +1,8 @@
+/*
+ * 작성: 김예민
+ * - 이 파일은 수업에서 배우지 않은 내용(포프 데이터와 프로토콜 문자열 변환 (enum))이 대부분이라 AI 도움을 받았음
+ * - 그중 수업에서 배운 문법(클래스, 조건문, 반복문, 예외 처리)은 그대로 사용함
+ */
 package common;
 
 /**
@@ -38,7 +43,7 @@ public class Pop {
 
     /** toProtocol() 로 만든 문자열을 다시 읽는다. 형식이 틀리면 null */
     public static Pop fromProtocol(String body) {
-        String[] t = body.trim().split(" ", 6);
+        String[] t = body.trim().split(" ", 6);  // 공백을 기준으로 나누기
         if (t.length < 6) {
             return null;
         }

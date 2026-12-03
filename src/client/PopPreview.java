@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 이 파일은 수업에서 배우지 않은 내용(파츠 조합을 확인하는 테스트 창)이 대부분이라 AI 도움을 받았음
+ * - 그중 수업에서 배운 문법(클래스, 조건문, 반복문, 예외 처리)은 그대로 사용함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import common.Gene;
@@ -29,30 +35,30 @@ public class PopPreview extends JFrame {
 
     public PopPreview() {
         super("포프 미리보기 (파츠 겹쳐 그리기 테스트)");
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);  // 프레임 종료 버튼(X)을 클릭했을 때의 동작 설정
 
         imageLabel.setHorizontalAlignment(SwingConstants.CENTER);
         imageLabel.setPreferredSize(new Dimension(320, 320));
         imageLabel.setOpaque(true);
         imageLabel.setBackground(new Color(0xFFF5F8));
 
-        geneText.setEditable(false);
+        geneText.setEditable(false);  // 편집 불가
         geneText.setLineWrap(true);
 
         JButton randomButton = new JButton("랜덤 생성");
-        randomButton.addActionListener(e -> {
+        randomButton.addActionListener(e -> {  // 버튼(엔터) 이벤트 처리
             pop.gene = Gene.random(rnd);
             refresh();
         });
 
         JButton colorButton = new JButton("색만 바꾸기");
-        colorButton.addActionListener(e -> {
+        colorButton.addActionListener(e -> {  // 버튼(엔터) 이벤트 처리
             pop.gene.randomColors(rnd);
             refresh();
         });
 
         JButton reloadButton = new JButton("파일 다시 읽기");
-        reloadButton.addActionListener(e -> {
+        reloadButton.addActionListener(e -> {  // 버튼(엔터) 이벤트 처리
             PopRenderer.clearCache();
             refresh();
         });
@@ -69,8 +75,8 @@ public class PopPreview extends JFrame {
         buttons.add(stageBox);
         buttons.add(reloadButton);
 
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(new JScrollPane(geneText), BorderLayout.CENTER);
+        JPanel bottom = new JPanel(new BorderLayout());  // BorderLayout 배치관리자 사용
+        bottom.add(new JScrollPane(geneText), BorderLayout.CENTER);  // 스크롤바를 위해 JScrollPane 이용
         bottom.add(buttons, BorderLayout.SOUTH);
 
         add(imageLabel, BorderLayout.CENTER);
@@ -91,6 +97,6 @@ public class PopPreview extends JFrame {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new PopPreview().setVisible(true));
+        SwingUtilities.invokeLater(() -> new PopPreview().setVisible(true));  // EDT(이벤트 디스패치 스레드)에서 실행
     }
 }

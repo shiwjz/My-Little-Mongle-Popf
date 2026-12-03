@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package server;
 
 import common.DexEntry;
@@ -47,6 +53,7 @@ public final class PopService {
     private static final Map<String, ClientHandler> CLIENTS = new HashMap<>();
     private static final Random RANDOM = new Random();
 
+    // AI 도움을 받았음: 저장된 포프 불러오기, 없으면 새 알 만들기
     /** 로그인 직후 ClientHandler 에서 호출 */
     public static synchronized void onLogin(ClientHandler client, String nickname) {
         if (!load(nickname)) {
@@ -69,6 +76,7 @@ public final class PopService {
         }
     }
 
+    // AI 도움을 받았음: 육성 규칙 적용 후 저장
     private static synchronized boolean careLocked(ClientHandler client, String nickname, String action) {
         Pop pop = POPS.get(nickname);
         if (pop == null) {
@@ -90,6 +98,7 @@ public final class PopService {
         return grown != null;
     }
 
+    // AI 도움을 받았음: 청혼 성공 후 지금 포프를 도감으로 옮기고 새 알 키우기
     /**
      * 청혼 성공: 지금 포프를 도감에 넣고, 새 알(child)을 키우기 시작한다.
      * 접속 중이면 /POP, /DEX 를 보낸다. 광장 사람들에게 알리는 건 부른 쪽(BreedService)이 락 밖에서 한다.
@@ -135,6 +144,7 @@ public final class PopService {
     // 파일 저장 / 불러오기
     // ------------------------------------------------------------------
 
+    // AI 도움을 받았음: 한글 닉네임을 파일 이름으로 쓰기 위해 URLEncoder 사용
     /**
      * 닉네임을 파일 이름으로 쓸 때 한글·특수문자를 %XX 형태로 바꾼다 (예: 예민 -> %EC%98%88%EB%AF%BC.txt).
      * 컴퓨터마다 파일 이름 인코딩이 달라도 저장이 깨지지 않게 하기 위해서. 실제 닉네임은 파일 안에 적어둔다.
@@ -149,6 +159,7 @@ public final class PopService {
         return new File(DATA_DIR, safe + ".txt");
     }
 
+    // AI 도움을 받았음: Properties 파일로 저장·불러오기
     /** 파일에서 포프와 도감을 읽어 POPS/DEXES 에 넣는다. 파일이 없거나 깨졌으면 false */
     private static boolean load(String nickname) {
         File f = fileOf(nickname);

@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import common.PartCatalog;
@@ -54,12 +60,13 @@ public class HomePanel extends JPanel {
     public HomePanel(String owner) {
         this.owner = owner;
         setPreferredSize(new Dimension(600, 500));
-        new Timer(33, e -> {
+        new Timer(33, e -> {  // 타이머 생성 (정해진 시간마다 실행)
             t += 0.08;
-            repaint();
+            repaint();  // 화면 다시 그리기
         }).start();
     }
 
+    // AI 도움을 받았음: ImageIO 로 배경 그림 읽기
     private static BufferedImage loadBackground() {
         File f = PartCatalog.file("bg", "home");
         if (!f.isFile()) {
@@ -81,7 +88,7 @@ public class HomePanel extends JPanel {
         } else {
             sprite = img;
         }
-        repaint();
+        repaint();  // 화면 다시 그리기
     }
 
     /** 서버에서 /GROW 를 받으면 호출 (/POP 보다 먼저 온다) */
@@ -94,9 +101,10 @@ public class HomePanel extends JPanel {
         return animStart >= 0 && System.currentTimeMillis() - animStart < SHAKE_MS;
     }
 
+    // 수업의 슈팅게임 예제처럼 paintComponent 에서 배경과 포프를 그림 (Graphics2D 확대·투명도는 AI 도움을 받았음)
     @Override
     protected void paintComponent(Graphics g0) {
-        super.paintComponent(g0);
+        super.paintComponent(g0);  // 이전에 그려진 내용 지우기
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
@@ -116,7 +124,7 @@ public class HomePanel extends JPanel {
             int by = (h - bh) / 2;
             g.setColor(WALL);
             g.fillRect(0, 0, w, h);
-            g.drawImage(background, bx, by, bw, bh, null);
+            g.drawImage(background, bx, by, bw, bh, null);  // 이미지 그리기
             feetY = by + BG_FEET_Y * bh / BG_H;
         } else {
             scale = Math.max(1, Math.min(3, Math.min(w / BG_W, h / BG_H)));
@@ -156,6 +164,7 @@ public class HomePanel extends JPanel {
         }
     }
 
+    // AI 도움을 받았음: 흔들림·반짝임 성장 연출
     private void drawPop(Graphics2D g, int feetX, int feetY, int size) {
         long now = System.currentTimeMillis();
         long elapsed = animStart >= 0 ? now - animStart : -1;
@@ -193,7 +202,7 @@ public class HomePanel extends JPanel {
 
         Graphics2D sg = (Graphics2D) g.create();
         sg.rotate(tilt, feetX, feetY);
-        sg.drawImage(sprite, sx, sy, size, size, null);
+        sg.drawImage(sprite, sx, sy, size, size, null);  // 이미지 그리기
         sg.dispose();
 
         // 반짝이
@@ -216,6 +225,7 @@ public class HomePanel extends JPanel {
         }
     }
 
+    // AI 도움을 받았음: 배경 그림이 없을 때 코드로 방 그리기
     /** bg/home.png 가 없을 때 쓰는 기본 방. 발 위치(y)를 돌려준다 */
     private int drawDefaultRoom(Graphics2D g, int w, int h) {
         int floorY = (int) (h * 0.62);

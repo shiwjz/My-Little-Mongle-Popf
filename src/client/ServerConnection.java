@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import java.io.BufferedReader;
@@ -23,23 +29,25 @@ public class ServerConnection {
     private final BufferedReader in;
     private final PrintWriter out;
 
+    // AI 도움을 받았음: 받은 메시지를 처리할 함수를 바꿔 끼울 수 있게 Consumer 사용
     private volatile Consumer<String> listener = line -> { };
     private volatile Runnable onDisconnect = () -> { };
 
     public ServerConnection(String host, int port) throws IOException {
-        socket = new Socket(host, port);
-        in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-        out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
+        socket = new Socket(host, port);  // 클라이언트 소켓 생성
+        in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));  // 입력 스트림 (한 행씩 읽기)
+        out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);  // 출력 스트림 (한 행씩 보내기)
 
         Thread receiver = new Thread(this::receiveLoop, "server-receiver");
         receiver.setDaemon(true);
         receiver.start();
     }
 
+    // 수업 코드의 Receiver 스레드처럼 서버 메시지를 한 줄씩 계속 받음
     private void receiveLoop() {
         try {
             String line;
-            while ((line = in.readLine()) != null) {
+            while ((line = in.readLine()) != null) {  // 상대로부터 한 행의 문자열 받기
                 listener.accept(line);
             }
         } catch (IOException e) {
@@ -51,7 +59,7 @@ public class ServerConnection {
     }
 
     public void send(String line) {
-        out.println(line);
+        out.println(line);  // 문자열 전송
     }
 
     /** 서버에서 줄이 올 때마다 호출될 함수 (수신 스레드에서 불린다) */
@@ -71,7 +79,7 @@ public class ServerConnection {
     public void close() {
         try {
             if (!socket.isClosed()) {
-                socket.close();
+                socket.close();  // 소켓 닫기
             }
         } catch (IOException ignored) {
         }

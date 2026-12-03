@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민, 성정헌 (성정헌이 작성한 부분은 "성정헌 작성", 김예민이 작성한 부분은 "김예민 작성" 주석으로 표시)
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package common;
 
 /**
@@ -69,6 +75,7 @@ public final class Protocol {
     /** 서버 -> 본인: /DEX 유전자|짝 유전자|짝 ...  (도감: 청혼으로 떠나보낸 포프들, 오래된 순) */
     public static final String DEX = "/DEX";
 
+    // 성정헌 작성
     // 3주차: 친구 / 1:1 / 이모티콘 (정헌)
     public static final String WHISPER = "/WHISPER";
     /** 클라 -> 서버: /FRIEND_REQ 대상닉,  서버 -> 대상: /FRIEND_REQ 보낸이닉 */
@@ -88,6 +95,7 @@ public final class Protocol {
     /** 클라 -> 서버: /EMOJI 코드,  서버 -> 전체: /EMOJI 닉네임 코드 */
     public static final String EMOJI = "/EMOJI";
 
+    // AI 도움을 받았음: 명령 뒤의 값을 꺼내는 공통 함수 (수업 코드는 split(" ") 로 나눔)
     /** "/CHAT 안녕" 처럼 명령 뒤에 오는 값을 꺼낸다. 값이 없으면 빈 문자열. */
     public static String body(String message, String command) {
         if (message.length() <= command.length()) {

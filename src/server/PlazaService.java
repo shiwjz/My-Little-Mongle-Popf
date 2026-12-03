@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package server;
 
 import common.Plaza;
@@ -25,6 +31,7 @@ public final class PlazaService {
     private PlazaService() {
     }
 
+    // AI 도움을 받았음: 광장에 있는 사람 정보(위치·방향) 보관
     private static final class Member {
         final ClientHandler client;
         int x;
@@ -44,11 +51,13 @@ public final class PlazaService {
     // 정헌이 쓸 것
     // ------------------------------------------------------------------
 
+    // AI 도움을 받았음: synchronized 로 여러 스레드가 동시에 바꿔도 안전하게 함 (아래 메소드들도 같음)
     /** 이 사람이 지금 광장에 있는지 */
     public static synchronized boolean isInPlaza(String nickname) {
         return PLAZA.containsKey(nickname);
     }
 
+    // 수업 코드의 WriteAll() 처럼 광장에 있는 사람 모두에게 순서대로 전송
     /** 광장에 있는 사람 모두에게 보내기 (전체 채팅을 광장에만 보낼 때 사용) */
     public static synchronized void broadcastToPlaza(String message) {
         for (Member m : PLAZA.values()) {
@@ -95,13 +104,14 @@ public final class PlazaService {
         client.sendMessage(Protocol.HOME_OK);
     }
 
+    // AI 도움을 받았음: 이동 좌표 검사 후 다른 사람에게 전달
     /** "/MOVE x 방향" 의 값 부분 */
     public static synchronized void move(String nickname, String body) {
         Member me = PLAZA.get(nickname);
         if (me == null) {
             return;
         }
-        String[] t = body.trim().split(" ");
+        String[] t = body.trim().split(" ");  // 공백을 기준으로 나누기
         try {
             me.x = Plaza.clampX(Integer.parseInt(t[0]));
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {

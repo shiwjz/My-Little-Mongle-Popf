@@ -1,3 +1,8 @@
+/*
+ * 작성: 성정헌
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ */
 package server;
 
 import common.Protocol;
@@ -5,6 +10,7 @@ import common.Protocol;
 /** 친구 신청/수락/거절/목록과 1:1 메시지(/DM)를 처리한다. */
 public class FriendService {
 
+    // AI 도움을 받았음: 인터페이스로 서버의 접속자 관리와 친구 기능을 분리
     /** 서버의 접속자 관리와 이어주는 부분. ClientHandler 에서 구현해서 넘긴다. */
     public interface Gateway {
         boolean isOnline(String nick);
@@ -36,6 +42,7 @@ public class FriendService {
         }
     }
 
+    // 수업 코드의 switch 명령어 처리처럼 친구 명령을 나눠서 처리
     /** 이 서비스의 명령이면 처리하고 true. 아니면 false. */
     public boolean handle(String me, String line) {
         if (Protocol.is(line, Protocol.FRIEND_REQ)) {
@@ -106,8 +113,9 @@ public class FriendService {
         }
     }
 
+    // 1:1 메시지: 친구이고 접속 중일 때만 상대에게 전달 (수업 코드의 /to 와 비슷)
     private void dm(String me, String body) {
-        String[] t = body.split(" ", 2);
+        String[] t = body.split(" ", 2);  // 공백을 기준으로 나누기
         if (t.length < 2 || t[1].trim().isEmpty()) {
             return;
         }

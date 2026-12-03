@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 이 파일은 수업에서 배우지 않은 내용(BufferedImage 픽셀 단위 색 바꾸기, 이미지 겹치기·확대)이 대부분이라 AI 도움을 받았음
+ * - 그중 수업에서 배운 문법(클래스, 조건문, 반복문, 예외 처리)은 그대로 사용함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import common.Gene;
@@ -125,7 +131,7 @@ public class PopRenderer {
         if (PartCatalog.exists("egg", "egg")) {
             drawPart(g, "egg", "body", "egg", gene); // 마커 색으로 칠했으면 몸통 색을 따라감
         } else {
-            g.drawImage(defaultEgg(), 0, 0, null);
+            g.drawImage(defaultEgg(), 0, 0, null);  // 이미지 그리기
         }
         g.dispose();
         return scale(canvas, size);
@@ -145,7 +151,7 @@ public class PopRenderer {
             return;
         }
         BufferedImage colored = recolor(raw, gene.baseColorOf(colorKey), gene.pointColorOf(colorKey));
-        g.drawImage(colored, 0, 0, null);
+        g.drawImage(colored, 0, 0, null);  // 이미지 그리기
     }
 
     /** 그림을 읽어서 항상 1024x1024 로 맞춘다 (64x64 파일이면 16배로 키움) */

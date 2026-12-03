@@ -1,3 +1,9 @@
+/*
+ * 작성: 성정헌
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import javax.swing.*;
@@ -27,7 +33,7 @@ public class FriendListPanel extends JPanel {
     private Consumer<String> chatHandler = nick -> { };
 
     public FriendListPanel() {
-        setLayout(new BorderLayout(0, 6));
+        setLayout(new BorderLayout(0, 6));  // BorderLayout 배치관리자 사용
         setPreferredSize(new Dimension(180, 0));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         setBackground(new Color(0xFFF0F5));
@@ -38,6 +44,7 @@ public class FriendListPanel extends JPanel {
         empty.setForeground(Color.GRAY);
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        // AI 도움을 받았음: DefaultListCellRenderer 로 접속 중이면 초록색, 아니면 회색 표시
         list.setCellRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
 
@@ -55,6 +62,7 @@ public class FriendListPanel extends JPanel {
             }
         });
         list.addListSelectionListener(e -> chatButton.setEnabled(list.getSelectedValue() != null));
+        // 더블클릭하면 1:1 대화 (수업에서 배운 마우스 이벤트, MouseAdapter)
         list.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -64,18 +72,18 @@ public class FriendListPanel extends JPanel {
             }
         });
 
-        JPanel center = new JPanel(new BorderLayout());
+        JPanel center = new JPanel(new BorderLayout());  // BorderLayout 배치관리자 사용
         center.setOpaque(false);
-        center.add(new JScrollPane(list), BorderLayout.CENTER);
+        center.add(new JScrollPane(list), BorderLayout.CENTER);  // 스크롤바를 위해 JScrollPane 이용
         center.add(empty, BorderLayout.SOUTH);
 
         chatButton.setEnabled(false);
         chatButton.setFocusable(false);
-        chatButton.addActionListener(e -> openChat());
+        chatButton.addActionListener(e -> openChat());  // 버튼(엔터) 이벤트 처리
 
         JButton addButton = new JButton("친구 추가");
         addButton.setFocusable(false);
-        addButton.addActionListener(e -> {
+        addButton.addActionListener(e -> {  // 버튼(엔터) 이벤트 처리
             String nick = JOptionPane.showInputDialog(this, "친구 신청할 닉네임을 입력하세요.", "친구 추가",
                     JOptionPane.PLAIN_MESSAGE);
             if (nick != null && !nick.trim().isEmpty()) {
@@ -83,7 +91,7 @@ public class FriendListPanel extends JPanel {
             }
         });
 
-        JPanel buttons = new JPanel(new GridLayout(2, 1, 0, 4));
+        JPanel buttons = new JPanel(new GridLayout(2, 1, 0, 4));  // GridLayout 배치관리자 사용
         buttons.setOpaque(false);
         buttons.add(chatButton);
         buttons.add(addButton);
@@ -110,6 +118,7 @@ public class FriendListPanel extends JPanel {
         this.chatHandler = handler;
     }
 
+    // AI 도움을 받았음: DefaultListModel 로 목록을 통째로 갈아 끼움
     /** 친구 목록을 통째로 갈아 끼운다. 닉네임 -> 접속 여부. EDT 에서 호출할 것. */
     public void setFriends(Map<String, Boolean> friends) {
         String selected = list.getSelectedValue();

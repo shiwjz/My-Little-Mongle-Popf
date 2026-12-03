@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import common.GrowthRule;
@@ -33,21 +39,21 @@ public class CarePanel extends JPanel {
     private transient Consumer<String> careSender = a -> { };
 
     public CarePanel() {
-        setLayout(new BorderLayout(8, 4));
+        setLayout(new BorderLayout(8, 4));  // BorderLayout 배치관리자 사용
         setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
         setBackground(new Color(0xFFF0F5));
 
-        JPanel buttons = new JPanel(new GridLayout(1, 3, 8, 0));
+        JPanel buttons = new JPanel(new GridLayout(1, 3, 8, 0));  // GridLayout 배치관리자 사용
         buttons.setOpaque(false);
         buttons.add(feedButton);
         buttons.add(washButton);
         buttons.add(petButton);
 
-        feedButton.addActionListener(e -> careSender.accept(GrowthRule.FEED));
-        washButton.addActionListener(e -> careSender.accept(GrowthRule.WASH));
-        petButton.addActionListener(e -> careSender.accept(GrowthRule.PET));
+        feedButton.addActionListener(e -> careSender.accept(GrowthRule.FEED));  // 버튼(엔터) 이벤트 처리
+        washButton.addActionListener(e -> careSender.accept(GrowthRule.WASH));  // 버튼(엔터) 이벤트 처리
+        petButton.addActionListener(e -> careSender.accept(GrowthRule.PET));  // 버튼(엔터) 이벤트 처리
 
-        JPanel bars = new JPanel(new GridLayout(2, 4, 6, 2));
+        JPanel bars = new JPanel(new GridLayout(2, 4, 6, 2));  // GridLayout 배치관리자 사용
         bars.setOpaque(false);
         bars.add(new JLabel("배고픔"));
         bars.add(hungerBar);
@@ -98,6 +104,7 @@ public class CarePanel extends JPanel {
         petButton.setEnabled(enabled);
     }
 
+    // AI 도움을 받았음: 아이콘 그림을 읽어서 2배로 키워 버튼에 붙임
     private static JButton makeButton(String text, String iconName) {
         JButton b = new JButton(text);
         File f = PartCatalog.file("icon", iconName);
@@ -109,7 +116,7 @@ public class CarePanel extends JPanel {
                     BufferedImage big = new BufferedImage(img.getWidth() * 2, img.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
                     Graphics2D g = big.createGraphics();
                     g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-                    g.drawImage(img, 0, 0, big.getWidth(), big.getHeight(), null);
+                    g.drawImage(img, 0, 0, big.getWidth(), big.getHeight(), null);  // 이미지 그리기
                     g.dispose();
                     b.setIcon(new ImageIcon(big));
                 }
@@ -119,6 +126,7 @@ public class CarePanel extends JPanel {
         return b;
     }
 
+    // AI 도움을 받았음: JProgressBar 로 상태 막대
     private static JProgressBar makeBar(Color color) {
         JProgressBar bar = new JProgressBar(0, 100);
         bar.setStringPainted(true);

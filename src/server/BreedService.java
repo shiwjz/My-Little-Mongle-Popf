@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package server;
 
 import common.Gene;
@@ -77,6 +83,7 @@ public final class BreedService {
     /** 청혼에 성공해서 집에 돌아가기를 기다리는 사람 (그동안 또 청혼할 수 없음) */
     private static final Set<String> GOING_HOME = new HashSet<>();
     private static final Random RANDOM = new Random();
+    // AI 도움을 받았음: 2초 뒤에 실행하기 위한 ScheduledExecutorService (수업에서 배운 Thread 대신 사용)
     /** NPC 대답을 2초 뒤에 처리하는 스레드 (서버가 꺼질 때 같이 꺼지도록 데몬) */
     private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "npc-answer");
@@ -84,6 +91,7 @@ public final class BreedService {
         return t;
     });
 
+    // AI 도움을 받았음: 청혼 신청 처리, synchronized 로 여러 명이 동시에 신청해도 안전하게
     public static synchronized void request(ClientHandler client, String nickname, String targetName) {
         targetName = targetName.trim();
         String problem = checkSelf(nickname);
@@ -135,6 +143,7 @@ public final class BreedService {
         }
     }
 
+    // AI 도움을 받았음: NPC 대답 (Random 으로 20% 거절)
     /** 2초 뒤 NPC 의 대답 (TIMER 스레드) */
     private static synchronized void npcAnswer(String nickname, String npcName, String npcGene) {
         if (!NPC_WAITING.remove(nickname)) {
@@ -159,6 +168,7 @@ public final class BreedService {
         System.out.println("[청혼] " + nickname + " x " + npcName + " (NPC) 성공");
     }
 
+    // AI 도움을 받았음: 수락할 때 조건을 다시 확인하고 알 2개 만들기
     /** 청혼받은 사람(nickname)이 받아들임 */
     public static synchronized void accept(ClientHandler client, String nickname, String requesterName) {
         requesterName = requesterName.trim();
@@ -204,6 +214,7 @@ public final class BreedService {
         answer(nickname, requesterName, false);
     }
 
+    // AI 도움을 받았음: Iterator 로 돌면서 나간 사람과 관련된 청혼 삭제
     /** 연결이 끊기면 그 사람이 관련된 청혼을 모두 취소 */
     public static synchronized void onLogout(String nickname) {
         NPC_WAITING.remove(nickname);
@@ -237,6 +248,7 @@ public final class BreedService {
                 + (yes ? "YES" : "NO") + " " + line);
     }
 
+    // AI 도움을 받았음
     /** 대답 말풍선을 볼 수 있게 2초 기다렸다가 새 알을 주고 집으로 보낸다 */
     private static void goHomeLater(String nickname, String partner, Gene child) {
         GOING_HOME.add(nickname);

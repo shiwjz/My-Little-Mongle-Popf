@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민, 성정헌 (성정헌이 작성한 부분은 "성정헌 작성", 김예민이 작성한 부분은 "김예민 작성" 주석으로 표시)
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import common.DexEntry;
@@ -33,7 +39,7 @@ public class MainFrame extends JFrame {
     private final CarePanel carePanel = new CarePanel();
     private final PlazaPanel plazaPanel;
 
-    private final CardLayout cards = new CardLayout();
+    private final CardLayout cards = new CardLayout();  // CardLayout: 여러 화면을 카드처럼 바꿔 끼움
     private final JPanel gameArea = new JPanel(cards);
     private final JButton moveButton = new JButton("광장으로 가기");
     private final JLabel placeLabel = new JLabel("집");
@@ -45,7 +51,7 @@ public class MainFrame extends JFrame {
     private final ChatPanel chatPanel = new ChatPanel();
 
     // 오른쪽: 전체 채팅 <-> 1:1 채팅방
-    private final CardLayout chatCards = new CardLayout();
+    private final CardLayout chatCards = new CardLayout();  // CardLayout: 여러 화면을 카드처럼 바꿔 끼움
     private final JPanel chatArea = new JPanel(chatCards);
     private final Map<String, DmRoomPanel> dmRooms = new HashMap<>();
 
@@ -57,30 +63,30 @@ public class MainFrame extends JFrame {
         homePanel = new HomePanel(nickname);
         plazaPanel = new PlazaPanel(nickname);
 
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout());  // BorderLayout 배치관리자 사용
         add(friendPanel, BorderLayout.WEST);
         // 집 = 집 화면 + 돌보기, 광장 = 광장 화면
-        JPanel home = new JPanel(new BorderLayout());
+        JPanel home = new JPanel(new BorderLayout());  // BorderLayout 배치관리자 사용
         home.add(homePanel, BorderLayout.CENTER);
         home.add(carePanel, BorderLayout.SOUTH);
         gameArea.add(home, "home");
         gameArea.add(plazaPanel, "plaza");
 
         // 위쪽: 지금 위치 + 집/광장 이동 버튼 (채팅에 /광장, /집 을 쳐도 됨)
-        JPanel topBar = new JPanel(new BorderLayout());
+        JPanel topBar = new JPanel(new BorderLayout());  // BorderLayout 배치관리자 사용
         topBar.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
         topBar.setBackground(new Color(0xFFE6EE));
         placeLabel.setFont(placeLabel.getFont().deriveFont(Font.BOLD));
         topBar.add(placeLabel, BorderLayout.WEST);
-        JPanel topButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel topButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));  // FlowLayout 배치관리자 사용
         topButtons.setOpaque(false);
         topButtons.add(dexButton);
         topButtons.add(moveButton);
         topBar.add(topButtons, BorderLayout.EAST);
         moveButton.setFocusable(false);
         dexButton.setFocusable(false);
-        dexButton.addActionListener(e -> new DexDialog(this, dex).setVisible(true));
-        moveButton.addActionListener(e -> {
+        dexButton.addActionListener(e -> new DexDialog(this, dex).setVisible(true));  // 버튼(엔터) 이벤트 처리
+        moveButton.addActionListener(e -> {  // 버튼(엔터) 이벤트 처리
             if (inPlaza) {
                 conn.send(Protocol.HOME);
             } else {
@@ -102,6 +108,7 @@ public class MainFrame extends JFrame {
         // 돌보기 버튼 -> /CARE FEED|WASH|PET
         carePanel.setCareSender(action -> conn.send(Protocol.CARE + " " + action));
 
+        // 성정헌 작성: 오른쪽 채팅 칸 (CardLayout 으로 전체 채팅과 1:1 방을 바꿔 끼움)
         // 오른쪽: 전체 채팅 (1:1 방은 열릴 때 chatArea 에 추가됨)
         chatArea.add(chatPanel, "all");
         add(chatArea, BorderLayout.EAST);
@@ -109,6 +116,7 @@ public class MainFrame extends JFrame {
         // 채팅 패널에서 [전송]을 누르면 여기로 온다
         chatPanel.setMessageSender(this::onUserInput);
 
+        // 성정헌 작성
         // 친구 목록: [친구 추가] -> /FRIEND_REQ, [대화하기] -> 1:1 방 열기
         friendPanel.setAddHandler(nick -> conn.send(Protocol.FRIEND_REQ + " " + nick));
         friendPanel.setChatHandler(this::openDm);
@@ -117,7 +125,7 @@ public class MainFrame extends JFrame {
         conn.setOnDisconnect(() -> chatPanel.appendMessage("[시스템] 서버와 연결이 끊어졌습니다."));
 
         // 창을 닫으면 /BYE 를 보내고 종료
-        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);  // 프레임 종료 버튼(X)을 클릭했을 때의 동작 설정
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -135,6 +143,7 @@ public class MainFrame extends JFrame {
         conn.send(Protocol.FRIEND_LIST);
     }
 
+    // 채팅 입력 처리 (귓속말·이모티콘 명령 부분은 성정헌 작성)
     /** 사용자가 채팅창에 입력한 내용 */
     private void onUserInput(String text) {
         if (text.equalsIgnoreCase("/bye") || text.equalsIgnoreCase(Protocol.BYE)) {
@@ -167,6 +176,7 @@ public class MainFrame extends JFrame {
         }
     }
 
+    // 수업 코드의 클라이언트 수신 처리처럼 서버에서 온 한 줄을 명령어별로 나눠서 처리
     /** 서버에서 온 메시지 처리 (수신 스레드에서 호출됨) */
     public void handleServerMessage(String line) {
         if (Protocol.is(line, Protocol.ENTER)) {
@@ -177,7 +187,7 @@ public class MainFrame extends JFrame {
             // 내 포프 상태: /POP 단계 경험치 배고픔 청결 행복 유전자
             Pop pop = Pop.fromProtocol(Protocol.body(line, Protocol.POP));
             if (pop != null) {
-                SwingUtilities.invokeLater(() -> {
+                SwingUtilities.invokeLater(() -> {  // EDT(이벤트 디스패치 스레드)에서 실행
                     myPop = pop;
                     homePanel.setPop(pop);
                     carePanel.setPop(pop);
@@ -188,7 +198,7 @@ public class MainFrame extends JFrame {
         } else if (Protocol.is(line, Protocol.GROW)) {
             // 부화·성장: /GROW BABY|ADULT  (바로 뒤에 /POP 이 온다)
             String stage = Protocol.body(line, Protocol.GROW);
-            SwingUtilities.invokeLater(homePanel::playGrow);
+            SwingUtilities.invokeLater(homePanel::playGrow);  // EDT(이벤트 디스패치 스레드)에서 실행
             if (stage.equals(Pop.Stage.BABY.name())) {
                 chatPanel.appendMessage("[성장] 알이 부화했어요! 아기 포프가 태어났어요.");
             } else if (stage.equals(Pop.Stage.ADULT.name())) {
@@ -203,7 +213,7 @@ public class MainFrame extends JFrame {
                 cards.show(gameArea, "plaza");
                 placeLabel.setText("광장");
                 moveButton.setText("집으로 가기");
-                plazaPanel.requestFocusInWindow();
+                plazaPanel.requestFocusInWindow();  // 키 입력을 받기 위해 포커스 요청
             });
             chatPanel.appendMessage("[이동] 광장에 왔어요.");
         } else if (Protocol.is(line, Protocol.HOME_OK)) {
@@ -217,7 +227,7 @@ public class MainFrame extends JFrame {
             chatPanel.appendMessage("[이동] 집으로 돌아왔어요.");
         } else if (Protocol.is(line, Protocol.PLAZA_IN)) {
             // /PLAZA_IN 닉네임 x 방향 단계 경험치 배고픔 청결 행복 유전자
-            String[] t = Protocol.body(line, Protocol.PLAZA_IN).split(" ", 4);
+            String[] t = Protocol.body(line, Protocol.PLAZA_IN).split(" ", 4);  // 공백을 기준으로 나누기
             if (t.length == 4) {
                 Pop pop = Pop.fromProtocol(t[3]);
                 int x = parseInt(t[1], common.Plaza.START_X);
@@ -228,7 +238,7 @@ public class MainFrame extends JFrame {
             SwingUtilities.invokeLater(() -> plazaPanel.removeOther(who));
         } else if (Protocol.is(line, Protocol.MOVE)) {
             // /MOVE 닉네임 x 방향
-            String[] t = Protocol.body(line, Protocol.MOVE).split(" ");
+            String[] t = Protocol.body(line, Protocol.MOVE).split(" ");  // 공백을 기준으로 나누기
             if (t.length >= 2) {
                 int x = parseInt(t[1], common.Plaza.START_X);
                 String dir = t.length > 2 ? t[2] : "R";
@@ -243,7 +253,7 @@ public class MainFrame extends JFrame {
             });
         } else if (Protocol.is(line, Protocol.PROPOSE_SAY)) {
             // /PROPOSE_SAY 신청자 상대 대사
-            String[] t = Protocol.body(line, Protocol.PROPOSE_SAY).split(" ", 3);
+            String[] t = Protocol.body(line, Protocol.PROPOSE_SAY).split(" ", 3);  // 공백을 기준으로 나누기
             if (t.length == 3) {
                 chatPanel.appendMessage("[청혼] " + t[0] + " → " + t[1] + ": " + t[2]);
                 SwingUtilities.invokeLater(() -> plazaPanel.showBubble(t[0], t[2]));
@@ -252,9 +262,9 @@ public class MainFrame extends JFrame {
             // 청혼 대사 말풍선을 볼 수 있게 2초 뒤에 묻는다
             String requester = Protocol.body(line, Protocol.PROPOSE_ASK);
             SwingUtilities.invokeLater(() -> {
-                Timer timer = new Timer(2000, e -> askProposal(requester));
+                Timer timer = new Timer(2000, e -> askProposal(requester));  // 타이머 생성 (2초 뒤 실행, 아래 setRepeats(false)로 한 번만)
                 timer.setRepeats(false);
-                timer.start();
+                timer.start();  // 타이머 시작
             });
         } else if (Protocol.is(line, Protocol.PROPOSE_ANSWER)) {
             // /PROPOSE_ANSWER 대답한사람 신청자 YES|NO 대사
@@ -276,6 +286,7 @@ public class MainFrame extends JFrame {
                         + (mutations > 0 ? " (돌연변이 " + mutations + "개!)" : ""));
             }
         } else if (Protocol.is(line, Protocol.FRIEND_REQ)) {
+            // 성정헌 작성: 친구 신청·목록, 1:1 메시지, 이모티콘 받기
             // 친구 신청이 왔다: /FRIEND_REQ 보낸이닉
             String from = Protocol.body(line, Protocol.FRIEND_REQ);
             SwingUtilities.invokeLater(() -> {
@@ -325,12 +336,14 @@ public class MainFrame extends JFrame {
                 }
             }
         } else if (line.startsWith("/WHISPER_FROM ")) {
+            // 성정헌 작성: 귓속말 받기·보내기 결과
             // 서버 형식: /WHISPER_FROM 보낸이닉 내용
             handleWhisper(true, line.substring("/WHISPER_FROM ".length()));
         } else if (line.startsWith("/WHISPER_TO ")) {
             // 서버 형식: /WHISPER_TO 받는이닉 내용
             handleWhisper(false, line.substring("/WHISPER_TO ".length()));
         } else if (Protocol.is(line, Protocol.CHAT)) {
+            // 성정헌 작성: 채팅 받기 (광장이면 말풍선도 띄움)
             // 서버 형식: /CHAT 닉네임: 내용
             String body = Protocol.body(line, Protocol.CHAT);
             chatPanel.appendMessage(body);
@@ -345,6 +358,7 @@ public class MainFrame extends JFrame {
         }
     }
 
+    // JPopupMenu 로 포프 클릭 메뉴 (친구 신청 항목은 성정헌 작성)
     /** 광장에서 다른 포프를 눌렀을 때 뜨는 메뉴 (청혼 / 귓속말 / 친구 신청) */
     private void showAvatarMenu(String name, boolean npc, Pop.Stage stage, Point at) {
         JPopupMenu menu = new JPopupMenu();
@@ -362,7 +376,7 @@ public class MainFrame extends JFrame {
         } else if (!otherAdult) {
             propose.setToolTipText("상대 포프가 아직 다 자라지 않았어요");
         }
-        propose.addActionListener(e -> confirmPropose(name));
+        propose.addActionListener(e -> confirmPropose(name));  // 버튼(엔터) 이벤트 처리
         menu.add(propose);
 
         if (!npc) {
@@ -400,6 +414,7 @@ public class MainFrame extends JFrame {
         }
     }
 
+    // AI 도움을 받았음: 도감 문자열 해석
     /** "유전자|짝 유전자|짝 ..." -> 도감 목록 */
     private static List<DexEntry> parseDex(String body) {
         List<DexEntry> list = new ArrayList<>();
@@ -417,6 +432,7 @@ public class MainFrame extends JFrame {
 
     // ---------------- 귓속말 (전체 채팅 + 그 사람과의 1:1 기록 둘 다) ----------------
 
+    // 성정헌 작성
     /**
      * 귓속말을 전체 채팅에 [귓속말]로 보여주고, 그 사람과의 1:1 방 기록에도 남긴다.
      * body = "상대닉 내용" (받은 귓속말이면 보낸 사람, 보낸 귓속말이면 받는 사람)
@@ -440,6 +456,7 @@ public class MainFrame extends JFrame {
 
     // ---------------- 1:1 채팅방 ----------------
 
+    // 성정헌 작성 (AI 도움을 받았음: HashMap 으로 상대별 1:1 방 보관)
     /** peer 와의 1:1 방을 돌려준다. 없으면 만든다. (EDT 에서만 호출) */
     private DmRoomPanel getRoom(String peer) {
         DmRoomPanel room = dmRooms.get(peer);
@@ -453,12 +470,14 @@ public class MainFrame extends JFrame {
         return room;
     }
 
+    // 성정헌 작성
     /** [대화하기] -> 1:1 방으로 전환 */
     private void openDm(String peer) {
         getRoom(peer);
         chatCards.show(chatArea, "dm:" + peer);
     }
 
+    // 성정헌 작성
     /** 1:1 방의 X -> 전체 채팅으로 복귀. 방 기록은 그대로 남는다. */
     private void closeDm() {
         chatCards.show(chatArea, "all");

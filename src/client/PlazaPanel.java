@@ -1,3 +1,9 @@
+/*
+ * 작성: 김예민
+ * - 수업 코드(소켓·스레드·스윙·이벤트 처리)를 바탕으로 한 부분은 교수님 코드처럼 설명 주석을 달았음
+ * - 수업에서 배우지 않은 부분은 "AI 도움을 받았음" 주석으로 표시함
+ * - 람다식( -> )은 수업에서 배우지 않아 AI 도움을 받았음 (익명 클래스를 짧게 쓰는 문법)
+ */
 package client;
 
 import common.Gene;
@@ -91,13 +97,13 @@ public class PlazaPanel extends JPanel {
     public PlazaPanel(String myName) {
         this.myName = myName;
         setPreferredSize(new Dimension(600, 576));
-        setFocusable(true);
+        setFocusable(true);  // 키 입력을 받을 수 있게 설정
 
         // 광장을 클릭하면 채팅칸에서 포커스를 가져와서 방향키가 바로 먹게
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                requestFocusInWindow();
+                requestFocusInWindow();  // 키 입력을 받기 위해 포커스 요청
                 Avatar hit = avatarAt(e.getX(), e.getY());
                 if (hit != null && !hit.name.equals(myName)) {
                     avatarClickListener.clicked(hit.name, hit.npc, hit.stage, e.getPoint());
@@ -105,12 +111,14 @@ public class PlazaPanel extends JPanel {
             }
         });
 
+        // AI 도움을 받았음: 채팅칸에 포커스가 있어도 방향키를 받기 위해 KeyEventDispatcher 사용
         // 키 입력: 창 전체에서 받되, 글자 입력칸에 포커스가 있으면 무시
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this::onKey);
 
-        new Timer(33, e -> tick()).start();
+        new Timer(33, e -> tick()).start();  // 타이머 생성 (정해진 시간마다 실행)
     }
 
+    // AI 도움을 받았음: ImageIO 로 배경 그림 읽기
     private static BufferedImage loadBackground() {
         File f = PartCatalog.file("bg", "plaza");
         if (!f.isFile()) {
@@ -127,6 +135,7 @@ public class PlazaPanel extends JPanel {
         this.avatarClickListener = listener;
     }
 
+    // AI 도움을 받았음: 확대·카메라를 거꾸로 계산해서 클릭한 포프 찾기
     /** 화면 좌표 (px, py) 에 있는 포프. 여러 마리가 겹치면 x 가 가장 가까운 것 */
     private Avatar avatarAt(int px, int py) {
         double wx = px / (double) viewScale + viewCamX;
@@ -172,7 +181,7 @@ public class PlazaPanel extends JPanel {
         lastSentX = myX;
         npcTalkAt = System.currentTimeMillis() + 1500;
         active = true;
-        repaint();
+        repaint();  // 화면 다시 그리기
     }
 
     /** 집으로 돌아갈 때 */
@@ -198,13 +207,13 @@ public class PlazaPanel extends JPanel {
             a.sprite = PopRenderer.render(pop, PopRenderer.SIZE);
             a.stage = pop.stage;
         }
-        repaint();
+        repaint();  // 화면 다시 그리기
     }
 
     /** /PLAZA_OUT */
     public void removeOther(String name) {
         avatars.remove(name);
-        repaint();
+        repaint();  // 화면 다시 그리기
     }
 
     /** /MOVE 닉네임 x 방향 */
@@ -244,6 +253,7 @@ public class PlazaPanel extends JPanel {
     // 키 입력 / 움직임
     // ------------------------------------------------------------------
 
+    // 수업의 슈팅게임 예제처럼 키를 누르면 true, 떼면 false 로 기억
     private boolean onKey(KeyEvent e) {
         if (!active || !isShowing()) {
             return false;
@@ -274,6 +284,7 @@ public class PlazaPanel extends JPanel {
         }
     }
 
+    // 수업의 슈팅게임 예제의 actionPerformed 처럼 매번 위치를 업데이트하고 다시 그림 (다른 사람을 부드럽게 따라가는 계산은 AI 도움을 받았음)
     private void tick() {
         t += 0.08;
         if (!active) {
@@ -328,9 +339,10 @@ public class PlazaPanel extends JPanel {
     // 그리기
     // ------------------------------------------------------------------
 
+    // paintComponent 에서 광장 그리기 (카메라 이동·확대는 AI 도움을 받았음)
     @Override
     protected void paintComponent(Graphics g0) {
-        super.paintComponent(g0);
+        super.paintComponent(g0);  // 이전에 그려진 내용 지우기
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
@@ -399,7 +411,7 @@ public class PlazaPanel extends JPanel {
 
         g.setColor(new Color(0, 0, 0, 30));
         g.fillOval(feetX - size / 4, feetY - 4, size / 2, 10);
-        g.drawImage(a.sprite, sx, sy, size, size, null);
+        g.drawImage(a.sprite, sx, sy, size, size, null);  // 이미지 그리기
 
         // 이름표
         g.setFont(getFont().deriveFont(Font.BOLD, 12f));
@@ -414,6 +426,7 @@ public class PlazaPanel extends JPanel {
         g.drawString(label, feetX - tw / 2 + 5, ty + 13);
     }
 
+    // AI 도움을 받았음: 말풍선 그리기
     private void drawBubble(Graphics2D g, Avatar a, int scale) {
         g.setFont(getFont().deriveFont(13f));
         FontMetrics fm = g.getFontMetrics();
@@ -442,6 +455,7 @@ public class PlazaPanel extends JPanel {
         }
     }
 
+    // AI 도움을 받았음: 말풍선 글자 줄바꿈
     private static List<String> wrap(String text, FontMetrics fm, int maxW) {
         List<String> out = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
@@ -460,12 +474,13 @@ public class PlazaPanel extends JPanel {
         return out;
     }
 
+    // AI 도움을 받았음: 배경 그림이 없을 때 코드로 광장 그리기
     /** bg/plaza.png 가 있으면 그걸, 없으면 임시 광장 (하늘, 나무, 벤치, 길) */
     private void drawBackground(Graphics2D g, int s) {
         int mw = Plaza.MAP_W * s;
         int mh = Plaza.MAP_H * s;
         if (background != null) {
-            g.drawImage(background, 0, 0, mw, mh, null);
+            g.drawImage(background, 0, 0, mw, mh, null);  // 이미지 그리기
             return;
         }
         int ground = (Plaza.FEET_Y - 14) * s;
