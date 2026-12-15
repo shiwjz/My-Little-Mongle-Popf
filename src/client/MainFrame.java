@@ -149,6 +149,7 @@ public class MainFrame extends JFrame {
             conn.send(Protocol.CARE + " " + action);
         });
         carePanel.setTestAdultSender(() -> conn.send(Protocol.TEST_ADULT));   // 테스트용: 바로 성체로
+        carePanel.setTestLowSender(() -> conn.send(Protocol.TEST_LOW));       // 김예민 작성 (15주차) 테스트용: 상태 내리기
 
         // 성정헌 작성: 오른쪽 채팅 영역
         chatArea.add(chatPanel, "all");

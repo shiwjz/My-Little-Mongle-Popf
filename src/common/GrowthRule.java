@@ -36,6 +36,8 @@ public final class GrowthRule {
     public static final int FRIEND_PET_AMOUNT = 10;
     /** 김예민 작성 (15주차): 상태가 이 값보다 낮으면 포프가 시무룩한 말풍선을 띄운다 */
     public static final int MOOD_LOW = 30;
+    /** 김예민 작성 (15주차): [테스트] 상태 내리기를 누르면 배부름·청결·행복이 이 값이 된다 */
+    public static final int TEST_LOW_STAT = 20;
 
     /** 같은 돌보기가 성장 게이지에 다시 반영되기까지 */
     public static final long GAIN_COOLDOWN_MS = 10 * 60 * 1000L;

@@ -136,6 +136,11 @@ public class ClientHandler implements Runnable {
                     PopService.onTestAdult(this, nickname);
                     continue;
                 }
+                // 김예민 작성 (15주차) 테스트용: 상태 내리기
+                if (message.equals(Protocol.TEST_LOW)) {
+                    PopService.onTestLow(this, nickname);
+                    continue;
+                }
 
                 // 김예민 작성: 청혼 처리는 BreedService 에서 함
                 // 청혼 (예민) : /PROPOSE 상대, /PROPOSE_ACCEPT 신청자, /PROPOSE_REJECT 신청자

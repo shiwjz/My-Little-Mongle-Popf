@@ -179,6 +179,29 @@ public final class PopService {
         return true;
     }
 
+    // 김예민 작성 (15주차)
+    /** "/TEST_LOW": 테스트·시연용으로 배부름·청결·행복을 TEST_LOW_STAT 으로 내린다 (시무룩 말풍선 확인용) */
+    public static void onTestLow(ClientHandler client, String nickname) {
+        if (testLowLocked(client, nickname)) {
+            notifyChanged(nickname);   // 락을 풀고 나서 광장·놀러 온 친구에게 알림
+        }
+    }
+
+    private static synchronized boolean testLowLocked(ClientHandler client, String nickname) {
+        Pop pop = POPS.get(nickname);
+        if (pop == null) {
+            return false;
+        }
+        pop.hunger = GrowthRule.TEST_LOW_STAT;
+        pop.clean = GrowthRule.TEST_LOW_STAT;
+        pop.happy = GrowthRule.TEST_LOW_STAT;
+        save(nickname);
+        client.sendMessage(Protocol.CARE_MSG + " (테스트) 배부름·청결·행복을 " + GrowthRule.TEST_LOW_STAT + "(으)로 내렸어요.");
+        client.sendMessage(Protocol.POP + " " + pop.toProtocol());
+        System.out.println("[포프] (테스트) " + nickname + " 의 상태를 내림");
+        return true;
+    }
+
     // AI 도움을 받았음: 1분마다 접속 중인 사람의 상태를 확인해서 10분이 지났으면 떨어뜨리고 알려줌
     private static java.util.concurrent.ScheduledExecutorService decayTimer;
 

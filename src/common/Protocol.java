@@ -31,6 +31,8 @@ public final class Protocol {
     public static final String CARE_MSG = "/CARE_MSG";
     /** 클라이언트 -> 서버: /TEST_ADULT  (테스트용: 지금 포프를 바로 성체로) */
     public static final String TEST_ADULT = "/TEST_ADULT";
+    // 김예민 작성 (15주차) 테스트용: 배부름·청결·행복을 낮춰서 시무룩 말풍선을 바로 보기
+    public static final String TEST_LOW = "/TEST_LOW";
 
     // 김예민 작성: 광장
     public static final String PLAZA = "/PLAZA";

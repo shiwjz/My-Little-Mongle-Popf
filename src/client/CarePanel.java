@@ -30,7 +30,8 @@ public class CarePanel extends JPanel {
     private final JButton feedButton = makeButton("밥 주기", "feed");
     private final JButton washButton = makeButton("씻기기", "wash");
     private final JButton petButton = makeButton("쓰다듬기", "pet");
-    private final JButton testAdultButton = new JButton("[테스트] 어른 되기");
+    private final JButton testAdultButton = new JButton("<html><center>[테스트]<br>어른 되기</center></html>");
+    private final JButton testLowButton = new JButton("<html><center>[테스트]<br>상태 내리기</center></html>");   // 김예민 작성 (15주차)
 
     private final JProgressBar hungerBar = makeBar(new Color(0xFFB37A));
     private final JProgressBar cleanBar = makeBar(new Color(0x8FCBFF));
@@ -40,6 +41,7 @@ public class CarePanel extends JPanel {
 
     private transient Consumer<String> careSender = a -> { };
     private transient Runnable testAdultSender = () -> { };
+    private transient Runnable testLowSender = () -> { };
     private Pop pop;   // 지금 상태 (버튼을 누를 수 있는지 판단용)
 
     public CarePanel() {
@@ -47,7 +49,7 @@ public class CarePanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
         setBackground(new Color(0xFFF0F5));
 
-        JPanel buttons = new JPanel(new GridLayout(1, 4, 8, 0));  // GridLayout 배치관리자 사용
+        JPanel buttons = new JPanel(new GridLayout(1, 5, 8, 0));  // GridLayout 배치관리자 사용
         buttons.setOpaque(false);
         buttons.add(feedButton);
         buttons.add(washButton);
@@ -56,6 +58,10 @@ public class CarePanel extends JPanel {
         testAdultButton.setForeground(new Color(0x9A7F8A));
         testAdultButton.setFocusable(false);
         testAdultButton.addActionListener(e -> testAdultSender.run());  // [테스트] 버튼 클릭 이벤트 처리
+        buttons.add(testLowButton);
+        testLowButton.setForeground(new Color(0x9A7F8A));
+        testLowButton.setFocusable(false);
+        testLowButton.addActionListener(e -> testLowSender.run());  // [테스트] 버튼 클릭 이벤트 처리
 
         feedButton.addActionListener(e -> careSender.accept(GrowthRule.FEED));  // 버튼(엔터) 이벤트 처리
         washButton.addActionListener(e -> careSender.accept(GrowthRule.WASH));  // 버튼(엔터) 이벤트 처리
@@ -85,6 +91,11 @@ public class CarePanel extends JPanel {
     /** [테스트] 어른 되기 버튼을 눌렀을 때 서버로 보내는 함수 연결 */
     public void setTestAdultSender(Runnable sender) {
         this.testAdultSender = sender;
+    }
+
+    /** 김예민 작성 (15주차): [테스트] 상태 내리기 버튼을 눌렀을 때 서버로 보내는 함수 연결 */
+    public void setTestLowSender(Runnable sender) {
+        this.testLowSender = sender;
     }
 
     /** 서버에서 /POP 을 받을 때마다 호출 (EDT 에서) */
@@ -118,6 +129,7 @@ public class CarePanel extends JPanel {
         washButton.setEnabled(enabled && pop != null && GrowthRule.canCare(pop, GrowthRule.WASH));
         petButton.setEnabled(enabled);
         testAdultButton.setEnabled(enabled && pop != null && pop.stage != Pop.Stage.ADULT);
+        testLowButton.setEnabled(enabled && pop != null);
         feedButton.setToolTipText(feedButton.isEnabled() ? null : "배가 가득 찼어요");
         washButton.setToolTipText(washButton.isEnabled() ? null : "이미 깨끗해요");
     }
