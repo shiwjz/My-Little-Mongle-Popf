@@ -36,6 +36,8 @@ import java.util.Random;
  * - /CARE: 육성 규칙(GrowthRule)을 적용하고 저장한 뒤 -> /CARE_MSG 안내 -> (자라면 /GROW) -> /POP 전송
  * - 1분마다 접속 중인 사람의 포프를 확인해서, 10분이 지났으면 상태를 5~30 떨어뜨리고 /POP 전송
  * - /TEST_ADULT: 테스트용으로 바로 성체로
+ * - (15주차) 부화·성장하면 접속한 모두에게 /NOTICE 공지, 상태가 바뀌면 광장 사람들과 놀러 온 친구 화면도 갱신
+ * - (15주차) petByFriend(): 친구가 놀러 와서 쓰다듬어 주면 행복이 오른다
  * - startNewGeneration(): 청혼 성공. 지금 포프는 도감으로, 새 알을 키운다 (BreedService 에서 호출) -> /POP, /DEX
  *   도감의 포프는 보기만 하고 다시 키울 수 없다.
  * - 저장: data/(닉네임).txt (Properties 형식). 서버를 껐다 켜도 그대로 남는다.
@@ -75,22 +77,45 @@ public final class PopService {
 
     /** "/CARE 행동" 을 받았을 때 ClientHandler 에서 호출 */
     public static void onCare(ClientHandler client, String nickname, String action) {
-        boolean changed = careLocked(client, nickname, action);
-        // 락을 풀고 나서 광장에 알린다 (PlazaService 와 서로 기다리는 일이 없게)
-        if (changed) {
-            PlazaService.onPopChanged(nickname);
+        Pop.Stage grown = careLocked(client, nickname, action);
+        // 락을 풀고 나서 광장·놀러 온 친구에게 알린다 (PlazaService 와 서로 기다리는 일이 없게)
+        notifyChanged(nickname);
+        if (grown != null) {
+            announceGrow(nickname, grown);
         }
     }
 
+    // 김예민 작성 (15주차): 포프가 바뀌면 광장의 다른 사람과 놀러 온 친구 화면을 갱신
+    /** PopService 의 락 밖에서 불러야 한다 */
+    private static void notifyChanged(String nickname) {
+        PlazaService.onPopChanged(nickname);
+        VisitService.onPopChanged(nickname);
+    }
+
+    // 김예민 작성 (15주차): 부화·성장을 접속한 모두에게 공지 (수업 코드의 WriteAll 처럼 전체 전송)
+    private static void announceGrow(String nickname, Pop.Stage grown) {
+        String text;
+        if (grown == Pop.Stage.BABY) {
+            text = nickname + "님의 알이 부화했어요! 아기 포프가 태어났어요.";
+        } else {
+            Pop pop = get(nickname);
+            java.util.List<String> rare = pop == null ? new ArrayList<>() : pop.gene.rareParts();
+            text = nickname + "님의 포프가 다 자랐어요!"
+                    + (rare.isEmpty() ? "" : " 희귀 파츠: " + String.join(", ", rare));
+        }
+        ChatServer.broadcast(Protocol.NOTICE + " " + text);
+    }
+
     // AI 도움을 받았음: 육성 규칙 적용 후 저장
-    private static synchronized boolean careLocked(ClientHandler client, String nickname, String action) {
+    /** 자랐으면 새 단계, 아니면 null */
+    private static synchronized Pop.Stage careLocked(ClientHandler client, String nickname, String action) {
         Pop pop = POPS.get(nickname);
         if (pop == null) {
-            return false;
+            return null;
         }
         if (!GrowthRule.isAction(action)) {
             client.sendMessage("알 수 없는 돌보기입니다: " + action);
-            return false;
+            return null;
         }
 
         long now = System.currentTimeMillis();
@@ -113,7 +138,7 @@ public final class PopService {
             System.out.println("[포프] " + nickname + " 의 포프가 " + r.grown.label + "(으)로 성장");
         }
         client.sendMessage(Protocol.POP + " " + pop.toProtocol());
-        return r.grown != null;
+        return r.grown;
     }
 
     private static String actionName(String action) {
@@ -135,7 +160,8 @@ public final class PopService {
     public static void onTestAdult(ClientHandler client, String nickname) {
         boolean changed = testAdultLocked(client, nickname);
         if (changed) {
-            PlazaService.onPopChanged(nickname);   // 락을 풀고 나서 광장에 알림
+            notifyChanged(nickname);   // 락을 풀고 나서 광장·놀러 온 친구에게 알림
+            announceGrow(nickname, Pop.Stage.ADULT);
         }
     }
 
@@ -168,15 +194,53 @@ public final class PopService {
         decayTimer.scheduleAtFixedRate(PopService::decayOnline, 1, 1, java.util.concurrent.TimeUnit.MINUTES);
     }
 
-    private static synchronized void decayOnline() {
+    private static void decayOnline() {
+        // 김예민 수정 (15주차): 상태가 떨어진 사람은 락을 풀고 나서 광장·놀러 온 친구에게도 알림 (시무룩 말풍선)
+        for (String nickname : decayLocked()) {
+            notifyChanged(nickname);
+        }
+    }
+
+    /** 상태가 떨어진 사람의 닉네임 목록 */
+    private static synchronized List<String> decayLocked() {
         long now = System.currentTimeMillis();
+        List<String> changed = new ArrayList<>();
         for (Map.Entry<String, ClientHandler> e : CLIENTS.entrySet()) {
             Pop pop = POPS.get(e.getKey());
             if (pop != null && GrowthRule.decay(pop, now, RANDOM)) {
                 save(e.getKey());
                 e.getValue().sendMessage(Protocol.POP + " " + pop.toProtocol());
+                changed.add(e.getKey());
             }
         }
+        return changed;
+    }
+
+    // 김예민 작성 (15주차): 친구가 놀러 와서 쓰다듬어 줌
+    /**
+     * 친구(owner)의 포프 행복을 FRIEND_PET_AMOUNT 만큼 올리고 저장한 뒤 owner 에게 /POP 을 보낸다.
+     * 성장 게이지는 오르지 않는다 (주인이 키워야 하니까). 포프가 없으면(접속 안 함) false.
+     */
+    public static boolean petByFriend(String owner) {
+        boolean ok = petLocked(owner);
+        if (ok) {
+            notifyChanged(owner);
+        }
+        return ok;
+    }
+
+    private static synchronized boolean petLocked(String owner) {
+        Pop pop = POPS.get(owner);
+        if (pop == null) {
+            return false;
+        }
+        pop.happy = Math.min(GrowthRule.MAX_STAT, pop.happy + GrowthRule.FRIEND_PET_AMOUNT);
+        save(owner);
+        ClientHandler client = CLIENTS.get(owner);
+        if (client != null) {
+            client.sendMessage(Protocol.POP + " " + pop.toProtocol());
+        }
+        return true;
     }
 
     // AI 도움을 받았음: 청혼 성공 후 지금 포프를 도감으로 옮기고 새 알 키우기
@@ -198,6 +262,12 @@ public final class PopService {
             client.sendMessage(Protocol.POP + " " + POPS.get(nickname).toProtocol());
             client.sendMessage(dexLine(nickname));
         }
+    }
+
+    /** 김예민 작성 (15주차): 지금 접속 중인 사용자의 포프를 프로토콜 문자열로 (없으면 null) */
+    public static synchronized String popText(String nickname) {
+        Pop pop = POPS.get(nickname);
+        return pop == null ? null : pop.toProtocol();
     }
 
     /** 지금 접속 중인 사용자의 포프 (없으면 null) */

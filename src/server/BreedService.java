@@ -165,6 +165,7 @@ public final class BreedService {
         answer(npcName, nickname, true);
         Gene child = Gene.breed(PopService.get(nickname).gene, Gene.parse(npcGene), RANDOM);
         goHomeLater(nickname, npcName, child);
+        announceCouple(nickname, npcName);
         System.out.println("[청혼] " + nickname + " x " + npcName + " (NPC) 성공");
     }
 
@@ -201,6 +202,7 @@ public final class BreedService {
         Gene eggForTarget = Gene.breed(a, b, RANDOM);   // 알마다 따로 주사위를 굴려서 둘이 다를 수 있음
         goHomeLater(requesterName, nickname, eggForRequester);
         goHomeLater(nickname, requesterName, eggForTarget);
+        announceCouple(requesterName, nickname);
         System.out.println("[청혼] " + requesterName + " x " + nickname + " 성공, 알 2개");
     }
 
@@ -248,6 +250,11 @@ public final class BreedService {
                 + (yes ? "YES" : "NO") + " " + line);
     }
 
+    // 김예민 작성 (15주차): 청혼 성공을 접속한 모두에게 공지
+    private static void announceCouple(String a, String b) {
+        ChatServer.broadcast(Protocol.NOTICE + " " + a + "님과 " + b + "님의 청혼이 이루어졌어요! 새 알이 생겼어요.");
+    }
+
     // AI 도움을 받았음
     /** 대답 말풍선을 볼 수 있게 2초 기다렸다가 새 알을 주고 집으로 보낸다 */
     private static void goHomeLater(String nickname, String partner, Gene child) {
@@ -267,6 +274,7 @@ public final class BreedService {
         }
         client.sendMessage(Protocol.EGG + " " + partner + " " + child.getMutationCount() + " " + child);
         PopService.startNewGeneration(nickname, child, partner);
+        VisitService.onPopChanged(nickname);   // 김예민 작성 (15주차): 놀러 와 있는 친구 화면에도 새 알
         // 알은 광장에 있을 수 없으니 집으로 (/HOME 을 받은 것과 똑같이 처리)
         if (PlazaService.isInPlaza(nickname)) {
             PlazaService.broadcastToPlaza("/LEAVE " + nickname);

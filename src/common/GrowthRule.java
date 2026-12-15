@@ -32,6 +32,10 @@ public final class GrowthRule {
     public static final int MAX_STAT = 100;
     public static final int START_STAT = 70;
     public static final int CARE_AMOUNT = 30;
+    /** 김예민 작성 (15주차): 친구 집에 놀러가서 쓰다듬어 주면 오르는 행복 */
+    public static final int FRIEND_PET_AMOUNT = 10;
+    /** 김예민 작성 (15주차): 상태가 이 값보다 낮으면 포프가 시무룩한 말풍선을 띄운다 */
+    public static final int MOOD_LOW = 30;
 
     /** 같은 돌보기가 성장 게이지에 다시 반영되기까지 */
     public static final long GAIN_COOLDOWN_MS = 10 * 60 * 1000L;

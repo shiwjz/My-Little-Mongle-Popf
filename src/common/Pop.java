@@ -85,6 +85,28 @@ public class Pop {
         }
     }
 
+    // 김예민 작성 (15주차): 상태가 낮을 때 포프가 하는 말
+    /**
+     * 배부름·청결·행복 중 가장 낮은 것이 GrowthRule.MOOD_LOW 보다 낮으면 그 상태에 맞는 대사, 괜찮으면 null.
+     * 알은 말을 못 하니까 null.
+     */
+    public String moodLine() {
+        if (stage == Stage.EGG) {
+            return null;
+        }
+        int low = Math.min(hunger, Math.min(clean, happy));
+        if (low >= GrowthRule.MOOD_LOW) {
+            return null;
+        }
+        if (low == hunger) {
+            return "배고파요...";
+        }
+        if (low == clean) {
+            return "씻고 싶어요...";
+        }
+        return "심심해요... 놀아주세요";
+    }
+
     /** 다음 단계까지 필요한 경험치 (성체는 0) */
     public int expGoal() {
         return GrowthRule.goal(stage);

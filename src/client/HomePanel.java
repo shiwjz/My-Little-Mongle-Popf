@@ -24,6 +24,8 @@ import java.io.IOException;
  * - 부화·성장할 때: 알이 크게 흔들리다가 반짝이며 새 모습으로 바뀐다
  * - 돌보기 연출 (effect 폴더 그림): 밥 주기 = 사탕을 포물선으로 던져서 냠냠,
  *   씻기기 = 비누가 지그재그로 닦고 거품이 올라감, 쓰다듬기 = 손이 머리를 빙글빙글
+ * - (15주차) 상태가 낮으면 포프 머리 위에 "배고파요..." 같은 말풍선이 가끔 뜬다
+ * - (15주차) 친구 집 놀러가기 창(VisitDialog)에서도 이 화면을 그대로 쓴다 (setVisitMode)
  */
 public class HomePanel extends JPanel {
 
@@ -69,14 +71,37 @@ public class HomePanel extends JPanel {
     private String careAction = null;  // 지금 보여주는 돌보기 (FEED/WASH/PET), 없으면 null
     private long careStart = 0;
     private double t = 0;              // 평소 흔들림 시간
+    private boolean visitMode = false;  // 김예민 작성 (15주차): 친구 집에 놀러 가서 보는 화면인지
+    private final Timer timer;
 
     public HomePanel(String owner) {
         this.owner = owner;
         setPreferredSize(new Dimension(600, 500));
-        new Timer(33, e -> {  // 타이머 생성 (정해진 시간마다 실행)
+        timer = new Timer(33, e -> {  // 타이머 생성 (정해진 시간마다 실행)
             t += 0.08;
             repaint();  // 화면 다시 그리기
-        }).start();
+        });
+        timer.start();  // 타이머 시작
+    }
+
+    // 김예민 작성 (15주차): 놀러가기 창을 닫으면 타이머도 멈추고, 다시 화면에 붙으면 다시 시작
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        if (!timer.isRunning()) {
+            timer.start();
+        }
+    }
+
+    @Override
+    public void removeNotify() {
+        timer.stop();
+        super.removeNotify();
+    }
+
+    /** 김예민 작성 (15주차): 친구 집에 놀러 가서 보는 화면이면 true (아래 안내 문구가 바뀜) */
+    public void setVisitMode(boolean visitMode) {
+        this.visitMode = visitMode;
     }
 
     // AI 도움을 받았음: ImageIO 로 배경 그림 읽기
@@ -170,6 +195,7 @@ public class HomePanel extends JPanel {
             g.drawString("포프를 불러오는 중...", feetX - 60, feetY - 40);
         } else {
             drawPop(g, feetX, feetY, 64 * scale);
+            drawMood(g, feetX, feetY, 64 * scale);
         }
 
         // ---- 글씨 ----
@@ -184,7 +210,32 @@ public class HomePanel extends JPanel {
         g.dispose();
     }
 
+    // 김예민 작성 (15주차): 상태가 낮으면 9초에 4초씩 머리 위에 시무룩 말풍선 (돌보기·성장 연출 중에는 안 보임)
+    private void drawMood(Graphics2D g, int feetX, int feetY, int size) {
+        String mood = pop == null ? null : pop.moodLine();
+        long now = System.currentTimeMillis();
+        if (mood == null || careAction != null || animStart >= 0 || (now / 1000) % 9 >= 4) {
+            return;
+        }
+        g.setFont(getFont().deriveFont(14f));
+        FontMetrics fm = g.getFontMetrics();
+        int bw = fm.stringWidth(mood) + 20;
+        int bh = fm.getHeight() + 10;
+        int top = feetY - 56 * size / 64 - bh - 12;
+        int left = feetX - bw / 2;
+        g.setColor(new Color(255, 255, 255, 240));
+        g.fillRoundRect(left, top, bw, bh, 14, 14);
+        g.fillPolygon(new int[]{feetX - 7, feetX + 7, feetX}, new int[]{top + bh - 1, top + bh - 1, top + bh + 9}, 3);
+        g.setColor(new Color(0xE0B0C0));
+        g.drawRoundRect(left, top, bw, bh, 14, 14);
+        g.setColor(INK);
+        g.drawString(mood, left + 10, top + 5 + fm.getAscent());
+    }
+
     private String subtitle() {
+        if (visitMode) {
+            return "친구의 포프예요. [쓰다듬어 주기]로 행복을 올려줄 수 있어요.";
+        }
         int left = (pop.expGoal() - pop.exp + common.GrowthRule.EXP_PER_CARE - 1) / common.GrowthRule.EXP_PER_CARE;
         switch (pop.stage) {
             case EGG:

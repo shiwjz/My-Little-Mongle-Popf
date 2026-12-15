@@ -42,6 +42,12 @@ public class MainFrame extends JFrame {
     private final JLabel placeLabel = new JLabel("집");
     private final JButton dexButton = new JButton("도감 (0)");
 
+    // 김예민 작성 (15주차): 전체 공지를 위쪽 띠에 잠깐 보여주기, 친구 집 놀러가기 창
+    private final JLabel noticeLabel = new JLabel("", SwingConstants.CENTER);
+    private final Timer noticeTimer = new Timer(6000, e -> noticeLabel.setText(""));  // 6초 뒤 공지 지우기
+    private VisitDialog visitDialog;
+    private String pendingVisit;   // 놀러가기를 눌러서 대답을 기다리는 친구 (창을 닫은 뒤 늦게 온 /VISIT_OK 로 다시 열리지 않게)
+
     private Pop myPop;  // 내 포프 (광장에 들고 가서 그림)
     private List<DexEntry> dex = new ArrayList<>();  // 도감 (청혼으로 떠나보낸 포프들, 보기만)
     private boolean inPlaza = false;
@@ -90,6 +96,11 @@ public class MainFrame extends JFrame {
                 placeLabel.getFont().deriveFont(Font.BOLD));
 
         topBar.add(placeLabel, BorderLayout.WEST);
+
+        noticeLabel.setForeground(new Color(0xD9468F));
+        noticeLabel.setFont(noticeLabel.getFont().deriveFont(Font.BOLD));
+        noticeTimer.setRepeats(false);
+        topBar.add(noticeLabel, BorderLayout.CENTER);
 
         JPanel topButtons = new JPanel(  // FlowLayout 배치관리자 사용
                 new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -157,6 +168,12 @@ public class MainFrame extends JFrame {
                 conn.send(Protocol.FRIEND_REQ + " " + nick));
 
         friendPanel.setChatHandler(this::openDm);
+
+        // 김예민 작성 (15주차): 친구 집 놀러가기
+        friendPanel.setVisitHandler(nick -> {
+            pendingVisit = nick;
+            conn.send(Protocol.VISIT + " " + nick);
+        });
 
         // 서버 연결이 끊기면 알려준다
         conn.setOnDisconnect(() -> {
@@ -472,6 +489,64 @@ public class MainFrame extends JFrame {
                                 : ""));
             }
 
+        } else if (Protocol.is(line, Protocol.NOTICE)) {
+
+            // 김예민 작성 (15주차): 전체 공지 (부화·성장·청혼 성공)
+            String text = Protocol.body(line, Protocol.NOTICE);
+
+            chatPanel.appendMessage("[공지] " + text);
+
+            SwingUtilities.invokeLater(() -> {
+                noticeLabel.setText("★ " + text);
+                noticeTimer.restart();  // 새 공지가 오면 6초를 다시 셈
+            });
+
+        } else if (Protocol.is(line, Protocol.VISIT_OK)) {
+
+            // 김예민 작성 (15주차): 친구 집 화면 열기 / 친구 포프가 바뀌면 갱신
+            String[] t = Protocol.body(line, Protocol.VISIT_OK).split(" ", 2);  // 공백을 기준으로 나누기
+            Pop pop = t.length == 2 ? Pop.fromProtocol(t[1]) : null;
+
+            if (pop != null) {
+                SwingUtilities.invokeLater(() -> showVisit(t[0], pop));
+            }
+
+        } else if (Protocol.is(line, Protocol.VISIT_FAIL)) {
+
+            chatPanel.appendMessage("[놀러가기] " + Protocol.body(line, Protocol.VISIT_FAIL));
+
+        } else if (Protocol.is(line, Protocol.VISITED)) {
+
+            chatPanel.appendMessage("[놀러옴] " + Protocol.body(line, Protocol.VISITED)
+                    + "님이 우리 집에 놀러 왔어요!");
+
+        } else if (Protocol.is(line, Protocol.PETTED)) {
+
+            // 친구가 내 포프를 쓰다듬어 줌: 내 집 화면에도 손 연출
+            chatPanel.appendMessage("[놀러옴] " + Protocol.body(line, Protocol.PETTED)
+                    + "님이 내 포프를 쓰다듬어 줬어요! (행복 +" + common.GrowthRule.FRIEND_PET_AMOUNT + ")");
+
+            SwingUtilities.invokeLater(() -> homePanel.playCare(common.GrowthRule.PET));
+
+        } else if (Protocol.is(line, Protocol.VISIT_LEFT)) {
+
+            chatPanel.appendMessage("[놀러옴] " + Protocol.body(line, Protocol.VISIT_LEFT)
+                    + "님이 돌아갔어요.");
+
+        } else if (Protocol.is(line, Protocol.VISIT_END)) {
+
+            // 친구가 나가서 서버가 방문을 끝냄
+            String friend = Protocol.body(line, Protocol.VISIT_END);
+
+            chatPanel.appendMessage("[놀러가기] " + friend + "님이 나가서 집으로 돌아왔어요.");
+
+            SwingUtilities.invokeLater(() -> {
+                if (visitDialog != null && visitDialog.getFriend().equals(friend)) {
+                    visitDialog.closeByServer();
+                    visitDialog = null;
+                }
+            });
+
         } else if (Protocol.is(line, Protocol.FRIEND_REQ)) {
 
             // 성정헌 작성: 친구 신청 수신
@@ -682,6 +757,19 @@ public class MainFrame extends JFrame {
 
         menu.add(title);
         menu.addSeparator();
+
+        // 김예민 작성 (15주차): 포프 정보 보기 (광장에서 받은 /PLAZA_IN 정보로 보여줌)
+        JMenuItem info = new JMenuItem("정보 보기");
+
+        info.addActionListener(e ->  // 버튼(엔터) 이벤트 처리
+                new PopInfoDialog(this, name, plazaPanel.popOf(name), npc).setVisible(true));
+
+        menu.add(info);
+
+        if (name.equals(nickname)) {
+            menu.show(plazaPanel, at.x, at.y);   // 내 포프는 정보 보기만
+            return;
+        }
 
         // 김예민 작성: 청혼 메뉴
         JMenuItem propose = new JMenuItem("청혼하기");
@@ -958,6 +1046,41 @@ public class MainFrame extends JFrame {
 
         // 4주차 추가: 저장된 채팅 기록 요청
         conn.send(Protocol.DM_HISTORY + " " + peer);
+    }
+
+    // 김예민 작성 (15주차): 친구 집 창을 열거나 (이미 열려 있으면) 친구 포프만 갱신. EDT 에서 호출
+    private void showVisit(String friend, Pop pop) {
+
+        if (visitDialog != null && visitDialog.isDisplayable()
+                && visitDialog.getFriend().equals(friend)) {
+
+            visitDialog.setPop(pop);
+            return;
+        }
+
+        if (!friend.equals(pendingVisit)) {
+            return;   // 이미 닫은 창에 대한 늦은 갱신
+        }
+        pendingVisit = null;
+
+        if (visitDialog != null) {
+            visitDialog.dispose();   // 다른 친구 집에 있었으면 닫기 (서버에 /VISIT_END 가 감)
+        }
+
+        visitDialog = new VisitDialog(
+                this,
+                friend,
+                () -> conn.send(Protocol.VISIT_PET + " " + friend),
+                () -> {
+                    if (!conn.isClosed()) {
+                        conn.send(Protocol.VISIT_END + " " + friend);
+                    }
+                });
+
+        visitDialog.setPop(pop);
+        visitDialog.setVisible(true);
+
+        chatPanel.appendMessage("[놀러가기] " + friend + "님의 집에 놀러 왔어요.");
     }
 
     // 성정헌 작성: 전체 채팅으로 복귀

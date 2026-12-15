@@ -36,6 +36,8 @@ import java.util.function.BiConsumer;
  * - 내 위치가 바뀌면 moveSender 로 서버에 /MOVE 를 보낸다 (0.1초에 한 번까지)
  * - 다른 사람 포프는 서버에서 받은 위치로 부드럽게 따라간다
  * - showBubble(닉네임, 내용): 포프 머리 위에 말풍선 (정헌이 광장 채팅을 붙일 때 사용)
+ * - (15주차) 상태가 낮은 포프는 가끔 "배고파요..." 같은 시무룩 말풍선을 띄운다 (다른 사람 화면에도 보임)
+ * - (15주차) 오른쪽 위에 광장에 있는 사람 수와 이름, popOf() 로 정보 보기 창에 포프 정보를 넘긴다
  */
 public class PlazaPanel extends JPanel {
 
@@ -44,6 +46,8 @@ public class PlazaPanel extends JPanel {
     private static final long SEND_INTERVAL_MS = 100;
     private static final long BUBBLE_MS = 4000;
     private static final long NPC_TALK_MS = 7000;
+    /** 김예민 작성 (15주차): 시무룩 말풍선을 다시 띄우는 간격 */
+    private static final long MOOD_TALK_MS = 9000;
 
     private static final Color INK = new Color(0x3A2E33);
 
@@ -59,6 +63,8 @@ public class PlazaPanel extends JPanel {
         long bubbleUntil;
         long lastMoveAt;
         Pop.Stage stage = Pop.Stage.ADULT;
+        Pop pop;            // 김예민 작성 (15주차): 정보 보기·시무룩 말풍선용 (서버에서 받은 상태)
+        long moodAt;        // 다음에 시무룩 말풍선을 띄울 시각
 
         Avatar(String name, boolean npc, int x) {
             this.name = name;
@@ -105,7 +111,8 @@ public class PlazaPanel extends JPanel {
             public void mousePressed(MouseEvent e) {
                 requestFocusInWindow();  // 키 입력을 받기 위해 포커스 요청
                 Avatar hit = avatarAt(e.getX(), e.getY());
-                if (hit != null && !hit.name.equals(myName)) {
+                // 김예민 수정 (15주차): 내 포프도 클릭하면 정보 보기 메뉴가 나온다
+                if (hit != null) {
                     avatarClickListener.clicked(hit.name, hit.npc, hit.stage, e.getPoint());
                 }
             }
@@ -170,12 +177,14 @@ public class PlazaPanel extends JPanel {
             Pop p = new Pop(Gene.parse(npc.gene));
             p.stage = Pop.Stage.ADULT;
             a.sprite = PopRenderer.render(p, PopRenderer.SIZE);
+            a.pop = p;
             avatars.put(npc.name, a);
         }
         Avatar me = new Avatar(myName, false, myX);
         if (myPop != null) {
             me.stage = myPop.stage;
             me.sprite = PopRenderer.render(myPop, PopRenderer.SIZE);
+            me.pop = myPop;
         }
         avatars.put(myName, me);
         lastSentX = myX;
@@ -206,6 +215,7 @@ public class PlazaPanel extends JPanel {
         if (pop != null) {
             a.sprite = PopRenderer.render(pop, PopRenderer.SIZE);
             a.stage = pop.stage;
+            a.pop = pop;
         }
         repaint();  // 화면 다시 그리기
     }
@@ -232,7 +242,14 @@ public class PlazaPanel extends JPanel {
         if (me != null) {
             me.sprite = PopRenderer.render(pop, PopRenderer.SIZE);
             me.stage = pop.stage;
+            me.pop = pop;
         }
+    }
+
+    /** 김예민 작성 (15주차): 광장에 있는 포프의 정보 (정보 보기 창용). 없으면 null */
+    public Pop popOf(String name) {
+        Avatar a = avatars.get(name);
+        return a == null ? null : a.pop;
     }
 
     /** 포프 머리 위에 말풍선을 띄운다. 광장에 없는 이름이면 무시 */
@@ -332,6 +349,22 @@ public class PlazaPanel extends JPanel {
             npcTalkAt = now + NPC_TALK_MS;
         }
 
+        // 김예민 작성 (15주차): 상태가 낮은 포프는 가끔 시무룩 말풍선 (다른 말풍선이 떠 있으면 기다림)
+        for (Avatar a : avatars.values()) {
+            String mood = a.npc || a.pop == null ? null : a.pop.moodLine();
+            if (mood == null) {
+                a.moodAt = 0;
+                continue;
+            }
+            if (a.moodAt == 0) {
+                a.moodAt = now + 1500 + Math.abs(a.name.hashCode() % 3000);   // 여러 마리가 한꺼번에 말하지 않게
+            }
+            if (now >= a.moodAt && (a.bubble == null || now >= a.bubbleUntil)) {
+                showBubble(a.name, mood);
+                a.moodAt = now + MOOD_TALK_MS;
+            }
+        }
+
         repaint();
     }
 
@@ -393,8 +426,46 @@ public class PlazaPanel extends JPanel {
         g.setFont(getFont().deriveFont(12f));
         g.setColor(new Color(0x6B7F8A));
         g.drawString(isFocusOwner() ? "← → 또는 A D 로 이동" : "광장을 클릭하면 ← → 로 움직일 수 있어요", 16, 46);
-        g.drawString("접속 " + (int) avatars.values().stream().filter(a -> !a.npc).count() + "명", w - 70, 26);
+        drawPeople(g, w);
         g.dispose();
+    }
+
+    // 김예민 작성 (15주차): 오른쪽 위에 광장에 있는 사람 수와 이름 (5명까지, 나머지는 "외 n명")
+    private void drawPeople(Graphics2D g, int w) {
+        List<String> names = new ArrayList<>();
+        for (Avatar a : avatars.values()) {
+            if (!a.npc) {
+                names.add(a.name.equals(myName) ? a.name + " (나)" : a.name);
+            }
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add("광장에 " + names.size() + "명");
+        for (int i = 0; i < names.size() && i < 5; i++) {
+            lines.add("· " + names.get(i));
+        }
+        if (names.size() > 5) {
+            lines.add("외 " + (names.size() - 5) + "명");
+        }
+
+        g.setFont(getFont().deriveFont(12f));
+        FontMetrics fm = g.getFontMetrics();
+        int boxW = 0;
+        for (String l : lines) {
+            boxW = Math.max(boxW, fm.stringWidth(l));
+        }
+        boxW += 16;
+        int lineH = fm.getHeight();
+        int boxH = lineH * lines.size() + 8;
+        int left = w - boxW - 10;
+        g.setColor(new Color(255, 255, 255, 200));
+        g.fillRoundRect(left, 10, boxW, boxH, 10, 10);
+        int y = 14 + fm.getAscent();
+        for (int i = 0; i < lines.size(); i++) {
+            g.setFont(getFont().deriveFont(i == 0 ? Font.BOLD : Font.PLAIN, 12f));
+            g.setColor(i == 0 ? INK : new Color(0x6B7F8A));
+            g.drawString(lines.get(i), left + 8, y);
+            y += lineH;
+        }
     }
 
     private void drawAvatar(Graphics2D g, Avatar a, int scale, long now) {

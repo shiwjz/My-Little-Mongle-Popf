@@ -28,9 +28,11 @@ public class FriendListPanel extends JPanel {
 
     private final JLabel empty = new JLabel("<html><center>아직 친구가 없어요</center></html>", SwingConstants.CENTER);
     private final JButton chatButton = new JButton("대화하기");
+    private final JButton visitButton = new JButton("놀러가기");   // 김예민 작성 (15주차)
 
     private Consumer<String> addHandler = nick -> { };
     private Consumer<String> chatHandler = nick -> { };
+    private Consumer<String> visitHandler = nick -> { };
 
     public FriendListPanel() {
         setLayout(new BorderLayout(0, 6));  // BorderLayout 배치관리자 사용
@@ -61,7 +63,7 @@ public class FriendListPanel extends JPanel {
                 return label;
             }
         });
-        list.addListSelectionListener(e -> chatButton.setEnabled(list.getSelectedValue() != null));
+        list.addListSelectionListener(e -> updateButtons());
         // 더블클릭하면 1:1 대화 (수업에서 배운 마우스 이벤트, MouseAdapter)
         list.addMouseListener(new MouseAdapter() {
             @Override
@@ -81,6 +83,17 @@ public class FriendListPanel extends JPanel {
         chatButton.setFocusable(false);
         chatButton.addActionListener(e -> openChat());  // 버튼(엔터) 이벤트 처리
 
+        // 김예민 작성 (15주차): 접속 중인 친구를 고르면 그 친구 집에 놀러 갈 수 있음
+        visitButton.setEnabled(false);
+        visitButton.setFocusable(false);
+        visitButton.setToolTipText("접속 중인 친구의 집에 놀러 가요");
+        visitButton.addActionListener(e -> {  // 버튼(엔터) 이벤트 처리
+            String nick = list.getSelectedValue();
+            if (nick != null) {
+                visitHandler.accept(nick);
+            }
+        });
+
         JButton addButton = new JButton("친구 추가");
         addButton.setFocusable(false);
         addButton.addActionListener(e -> {  // 버튼(엔터) 이벤트 처리
@@ -91,14 +104,27 @@ public class FriendListPanel extends JPanel {
             }
         });
 
-        JPanel buttons = new JPanel(new GridLayout(2, 1, 0, 4));  // GridLayout 배치관리자 사용
+        JPanel buttons = new JPanel(new GridLayout(3, 1, 0, 4));  // GridLayout 배치관리자 사용
         buttons.setOpaque(false);
         buttons.add(chatButton);
+        buttons.add(visitButton);
         buttons.add(addButton);
 
         add(title, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
         add(buttons, BorderLayout.SOUTH);
+    }
+
+    // 김예민 작성 (15주차): 고른 친구에 따라 버튼 켜고 끄기 (놀러가기는 접속 중인 친구만)
+    private void updateButtons() {
+        String nick = list.getSelectedValue();
+        chatButton.setEnabled(nick != null);
+        visitButton.setEnabled(nick != null && online.getOrDefault(nick, false));
+    }
+
+    /** 김예민 작성 (15주차): [놀러가기]를 누르면 호출된다 (MainFrame 이 /VISIT 를 보냄). */
+    public void setVisitHandler(Consumer<String> handler) {
+        this.visitHandler = handler;
     }
 
     private void openChat() {
@@ -132,6 +158,7 @@ public class FriendListPanel extends JPanel {
             list.setSelectedValue(selected, true);
         }
         empty.setVisible(model.isEmpty());
+        updateButtons();   // 김예민 작성 (15주차): 친구가 접속하거나 나가면 놀러가기 버튼도 바뀜
     }
 
     public DefaultListModel<String> getModel() {

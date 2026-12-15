@@ -28,6 +28,11 @@ public class FriendService {
         this.gw = gw;
     }
 
+    // 김예민 작성 (15주차): 친구 집 놀러가기에서 친구인지 확인할 때 사용
+    public boolean areFriends(String a, String b) {
+        return store.areFriends(a, b);
+    }
+
     // 로그인 처리
     public void onLogin(String me) {
 

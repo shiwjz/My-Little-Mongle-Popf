@@ -152,6 +152,21 @@ public class ClientHandler implements Runnable {
                     continue;
                 }
 
+                // 김예민 작성 (15주차): 친구 집 놀러가기 (/VISIT, /VISIT_PET, /VISIT_END)
+                if (Protocol.is(message, Protocol.VISIT)) {
+                    String friend = Protocol.body(message, Protocol.VISIT);
+                    VisitService.visit(this, nickname, friend, FRIENDS.areFriends(nickname, friend));
+                    continue;
+                }
+                if (Protocol.is(message, Protocol.VISIT_PET)) {
+                    VisitService.pet(this, nickname, Protocol.body(message, Protocol.VISIT_PET));
+                    continue;
+                }
+                if (Protocol.is(message, Protocol.VISIT_END)) {
+                    VisitService.end(nickname, Protocol.body(message, Protocol.VISIT_END));
+                    continue;
+                }
+
                 // 성정헌 작성
                 // 친구 신청/수락/거절/목록, 1:1 메시지 (/FRIEND_REQ, /FRIEND_OK, /FRIEND_NO, /FRIEND_LIST, /DM)
                 if (FRIENDS.handle(nickname, message)) {
@@ -250,6 +265,7 @@ public class ClientHandler implements Runnable {
                     PlazaService.broadcastToPlaza("/LEAVE " + nickname);
                 }
                 BreedService.onLogout(nickname);
+                VisitService.onLogout(nickname);   // 김예민 작성 (15주차): 놀러가기 정리
                 PlazaService.onLogout(nickname);
                 PopService.onLogout(nickname);
                 FRIENDS.onLogout(nickname); // 접속자에서 빠진 뒤에 호출해야 친구들 목록에 오프라인으로 보임

@@ -52,6 +52,41 @@ public class Gene {
         }
     }
 
+    // 김예민 작성 (15주차): 정보 보기 창과 성장 공지에서 쓰는 파츠 이름·희귀 파츠
+    /** 파츠 종류의 한글 이름 */
+    public static String partLabel(String key) {
+        switch (key) {
+            case "body":
+                return "몸통";
+            case "eye":
+                return "눈";
+            case "mouth":
+                return "입";
+            case "hair":
+                return "머리";
+            case "hat":
+                return "모자";
+            case "cloth":
+                return "옷";
+            case "tail":
+                return "꼬리";
+            default:
+                return "장신구";
+        }
+    }
+
+    /** 처음 나올 확률이 10% 이하인 파츠를 가지고 있으면 그 파츠 종류의 한글 이름 목록 */
+    public List<String> rareParts() {
+        List<String> out = new ArrayList<>();
+        for (String key : PART_KEYS) {
+            boolean has = key.equals("acc") ? !accs.isEmpty() : parts.get(key) != null;
+            if (has && appearChance(key) <= 0.1) {
+                out.add(partLabel(key));
+            }
+        }
+        return out;
+    }
+
     /** 파스텔 팔레트 (웹 버전과 같은 12색) */
     public static final int[] PASTEL_PALETTE = {
             0xFFB3C1, 0xFFD2B3, 0xFFF0B3, 0xB3F0C8, 0xB3DCFF, 0xD2B3FF,

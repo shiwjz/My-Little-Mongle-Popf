@@ -82,6 +82,19 @@ public final class Protocol {
     // 성정헌 작성: 이모티콘
     public static final String EMOJI = "/EMOJI";
 
+    // 김예민 작성 (15주차): 전체 공지 (부화·성장·청혼 성공)
+    public static final String NOTICE = "/NOTICE";                    // 서버 → 모두
+
+    // 김예민 작성 (15주차): 친구 집 놀러가기
+    public static final String VISIT = "/VISIT";              // 클라이언트 → 서버: /VISIT 친구
+    public static final String VISIT_OK = "/VISIT_OK";        // 서버 → 방문자: /VISIT_OK 친구 (친구 포프 정보)
+    public static final String VISIT_FAIL = "/VISIT_FAIL";    // 서버 → 방문자: /VISIT_FAIL 이유
+    public static final String VISITED = "/VISITED";          // 서버 → 친구: /VISITED 방문자
+    public static final String VISIT_PET = "/VISIT_PET";      // 클라이언트 → 서버: /VISIT_PET 친구
+    public static final String PETTED = "/PETTED";            // 서버 → 친구: /PETTED 방문자
+    public static final String VISIT_END = "/VISIT_END";      // 방문자 → 서버: 돌아가기 / 서버 → 방문자: 친구가 나가서 끝
+    public static final String VISIT_LEFT = "/VISIT_LEFT";    // 서버 → 친구: /VISIT_LEFT 방문자
+
     // AI 도움을 받았음: 명령어 뒤의 값 추출
     public static String body(String message, String command) {
 
