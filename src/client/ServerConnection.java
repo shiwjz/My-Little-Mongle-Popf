@@ -109,6 +109,7 @@ public class ServerConnection {
                 socket.close();  // 소켓 닫기
             }
         } catch (IOException ignored) {
+            // 이미 끊긴 소켓을 닫다가 난 예외라서 더 할 일이 없다
         }
     }
 }

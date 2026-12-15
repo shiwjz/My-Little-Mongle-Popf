@@ -221,7 +221,7 @@ public class MainFrame extends JFrame {
                 || input.equals("/귓속말")
                 || input.startsWith(Protocol.WHISPER + " ")
                 || input.equals(Protocol.WHISPER)
-                || input.startsWith("/WHISPER_HISTORY ")) {
+                || input.startsWith(Protocol.WHISPER_HISTORY + " ")) {
 
             conn.send(input);
 
@@ -627,19 +627,19 @@ public class MainFrame extends JFrame {
                 }
             }
 
-        } else if (line.startsWith("/WHISPER_FROM ")) {
+        } else if (Protocol.is(line, Protocol.WHISPER_FROM)) {
 
             // 성정헌 작성: 받은 귓속말
             handleWhisper(
                     true,
-                    line.substring("/WHISPER_FROM ".length()));
+                    Protocol.body(line, Protocol.WHISPER_FROM));
 
-        } else if (line.startsWith("/WHISPER_TO ")) {
+        } else if (Protocol.is(line, Protocol.WHISPER_TO)) {
 
             // 성정헌 작성: 보낸 귓속말
             handleWhisper(
                     false,
-                    line.substring("/WHISPER_TO ".length()));
+                    Protocol.body(line, Protocol.WHISPER_TO));
 
         } else if (Protocol.is(line, Protocol.CHAT)) {
 
@@ -836,9 +836,9 @@ public class MainFrame extends JFrame {
             chatPanel.appendMessage(
                     "[귓속말] " + peer + ": " + content);
 
+            // 김예민 수정: 이미 열어 둔 1:1 방이 있을 때만 거기에도 표시 (친구가 아니면 방을 새로 만들지 않음)
             SwingUtilities.invokeLater(() ->
-
-                    getRoom(peer).appendMessage(
+                    appendToRoomIfOpen(peer,
                             "[귓속말] " + peer + ": " + content));
 
         } else {
@@ -848,9 +848,18 @@ public class MainFrame extends JFrame {
                             + peer + "에게: " + content);
 
             SwingUtilities.invokeLater(() ->
-
-                    getRoom(peer).appendMessage(
+                    appendToRoomIfOpen(peer,
                             "[보낸 귓속말] 나: " + content));
+        }
+    }
+
+    // 김예민 작성: 1:1 방이 이미 있으면 메시지를 추가 (EDT 에서 호출)
+    private void appendToRoomIfOpen(String peer, String text) {
+
+        DmRoomPanel room = dmRooms.get(peer);
+
+        if (room != null) {
+            room.appendMessage(text);
         }
     }
 

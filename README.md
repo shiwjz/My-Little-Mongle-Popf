@@ -26,6 +26,7 @@ src/
     Plaza.java          광장 크기·이동 속도·NPC 목록과 대사
     DexEntry.java       도감 한 칸 (유전자 + 짝 이름)
     Discovery.java      UDP 서버 찾기 약속 (포트 9998, KIMONGPO_FIND / KIMONGPO_HERE)
+    Emojis.java         이모티콘 코드 -> 이모지 표 (정헌)
   server/   서버 (정헌)
     ServerFrame.java    ★ 서버 GUI (포트 입력, Server Start, 로그, 현재 연결 수) + UDP 서버 찾기 시작 (예민)
     DiscoveryService.java  UDP 로 "서버 있어요?" 에 답하는 스레드 (예민)
@@ -34,6 +35,8 @@ src/
     PopService.java     포프 불러오기·랜덤 알 지급·돌보기 처리·파일 저장 (예민)
     PlazaService.java   집/광장 위치 관리, 광장 입장·퇴장·이동 전달 (예민). isInPlaza(), broadcastToPlaza() 는 채팅용
     BreedService.java   청혼 신청·대답·NPC 대답, 새 알 만들기 (예민)
+    FriendService.java  친구 신청·수락·거절, 친구 목록, 1:1 메시지, 채팅 기록 보내기 (정헌)
+    FriendStore.java    친구·친구 신청·가입한 닉네임을 data/ 파일에 저장 (정헌)
   client/   클라이언트
     PopfClient.java     ★ 시작점 (로그인 창)
     LoginFrame.java     로그인 창 (서버 주소·포트·닉네임, [서버 찾기], 끊겼을 때 다시 접속)
@@ -44,8 +47,9 @@ src/
     CarePanel.java      돌보기 버튼 + 상태창
     PlazaPanel.java     광장 화면 (방향키 이동, 다른 사람·NPC, 말풍선 showBubble, 포프 클릭 메뉴: 청혼·귓속말)
     DexDialog.java      도감 창 (청혼으로 떠나보낸 포프들, 보기만)
-    FriendListPanel.java   친구 목록 자리 (4주차)
-    ChatPanel.java      채팅 패널 (정헌)
+    FriendListPanel.java   친구 목록 (접속 중 표시, 친구 추가, 대화하기) (정헌)
+    ChatPanel.java      채팅 패널 + 이모티콘 버튼 (정헌)
+    DmRoomPanel.java    친구별 1:1 채팅방 (정헌)
     PopRenderer.java    유전자대로 파츠를 색칠해서 겹쳐 그리기
     PopPreview.java     포프 그리기 테스트 창 (서버 없이 실행)
     ChatClient.java, ChatClientGUI.java   1주차 채팅 테스트용 (정헌)
@@ -149,6 +153,30 @@ java -cp out client.PopPreview
 - 유전 확률 (`Gene.breed`): 파츠마다 A 45% / B 45% / 돌연변이 10%. 돌연변이는 처음 생성 확률(몸통·눈 100%, 입 40%, 그 외 10%)로 다시 뽑음. 색 테마도 A / B / 새 색
 - 저장: `data/닉네임.txt` 에 `dex.count`, `dex.0.gene`, `dex.0.partner` ... 로 같이 저장
 - 다 자라면 집 화면 아래 돌보기 칸은 사라진다 (더 키울 게 없으므로)
+
+### 프로토콜 (친구·1:1 채팅·귓속말·이모티콘, 정헌)
+
+| 기능 | 형식 | 방향 |
+| --- | --- | --- |
+| 친구 신청 | `/FRIEND_REQ 상대` | 클라이언트 → 서버 → 상대 (`/FRIEND_REQ 신청자`, 오프라인이면 다음 로그인 때) |
+| 친구 수락 | `/FRIEND_OK 신청자` → `/FRIEND_OK 상대` | 받은 사람 → 서버 → 둘 다 |
+| 친구 거절 | `/FRIEND_NO 신청자` → `/FRIEND_NO 거절한사람` | 받은 사람 → 서버 → 신청자 |
+| 친구 기능 실패 | `/FRIEND_FAIL 이유` | 서버 → 본인 (없는 닉네임, 이미 친구 등) |
+| 친구 목록 | `/FRIEND_LIST` → `/FRIEND_LIST 닉네임:1 닉네임:0 ...` (1 = 접속 중) | 클라이언트 → 서버 → 본인 (친구 접속·퇴장 때도 자동 전송) |
+| 1:1 메시지 | `/DM 상대 내용` → `/DM 보낸사람 내용` | 클라이언트 → 서버 → 상대 (친구이고 접속 중일 때만) |
+| 1:1 전송 성공 | `/DM_SENT 상대 내용` | 서버 → 보낸 사람 (이걸 받아야 내 화면에 표시) |
+| 1:1 전송 실패 | `/DM_FAIL 상대` | 서버 → 보낸 사람 (오프라인이거나 친구가 아님) |
+| 채팅 기록 | `/DM_HISTORY 상대` → `/DM_HISTORY 상대 Base64기록` (없으면 `-`) | 클라이언트 → 서버 → 본인 (1:1 방을 열 때) |
+| 채팅 기록 실패 | `/DM_HISTORY_FAIL 상대` | 서버 → 본인 |
+| 귓속말 | `/귓속말 상대 내용` (= `/WHISPER 상대 내용`) | 클라이언트 → 서버 |
+| 귓속말 받음 / 보냄 | `/WHISPER_FROM 보낸사람 내용` · `/WHISPER_TO 상대 내용` | 서버 → 받는 사람 / 보낸 사람 |
+| 귓속말 기록 보기 | `/WHISPER_HISTORY 상대` → `[1:1] ...` 여러 줄 | 클라이언트 → 서버 → 본인 |
+| 이모티콘 | `/EMOJI 코드` → `/EMOJI 닉네임 코드` | 클라이언트 → 서버 → 광장 (집이면 나에게만) |
+
+- 이모티콘 코드: `heart` `smile` `cry` `angry` `like` `star` (채팅에 `/이모티콘` 을 치면 목록)
+- 채팅 기록: `data/chat_history/` 에 대화마다 파일 하나, 최근 200개까지. 귓속말도 `[귓속말]` 표시를 붙여서 같은 파일에 저장
+- 기록은 여러 줄이라 한 줄 프로토콜로 보내려고 Base64 로 바꿔서 보낸다
+- 친구 저장: `data/friends.txt`, `data/friend_pending.txt`, `data/friend_users.txt`
 
 ### 서버 찾기 (UDP)
 

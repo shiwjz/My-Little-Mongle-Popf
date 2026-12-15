@@ -105,6 +105,7 @@ public final class ServerFinder {
                     return;
                 }
             } catch (IOException ignored) {
+                // 주소를 확인할 수 없으면 같은 서버인지 모르므로 목록을 그대로 둔다
             }
         }
     }

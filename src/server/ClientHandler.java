@@ -199,16 +199,17 @@ public class ClientHandler implements Runnable {
                         sendMessage("[시스템] 존재하지 않는 닉네임입니다: " + targetName);
                         continue;
                     }
-                    ChatServer.saveWhisper(nickname, targetName, content);
-                    target.sendMessage("/WHISPER_FROM " + nickname + " " + content);
-                    sendMessage("/WHISPER_TO " + targetName + " " + content);
+                    // 김예민 수정: 1:1 채팅 기록과 같은 파일에 저장되므로 [귓속말] 표시를 붙여서 구분
+                    ChatServer.saveWhisper(nickname, targetName, Protocol.WHISPER_TAG + content);
+                    target.sendMessage(Protocol.WHISPER_FROM + " " + nickname + " " + content);
+                    sendMessage(Protocol.WHISPER_TO + " " + targetName + " " + content);
                     continue;
                 }
 
                 // 성정헌 작성
                 // 1:1 대화 내역 조회 (현재 서버 세션 내 기록)
-                if (message.startsWith("/WHISPER_HISTORY ")) {
-                    String targetName = message.substring("/WHISPER_HISTORY ".length()).trim();
+                if (message.startsWith(Protocol.WHISPER_HISTORY + " ")) {
+                    String targetName = Protocol.body(message, Protocol.WHISPER_HISTORY);
                     if (targetName.isEmpty()) {
                         sendMessage("[시스템] 사용법: /WHISPER_HISTORY 닉네임");
                         continue;

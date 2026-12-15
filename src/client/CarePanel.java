@@ -139,6 +139,7 @@ public class CarePanel extends JPanel {
                     b.setIcon(new ImageIcon(big));
                 }
             } catch (java.io.IOException ignored) {
+                // 아이콘 그림을 못 읽으면 글자만 있는 버튼으로 둔다
             }
         }
         return b;

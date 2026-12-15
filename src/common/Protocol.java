@@ -54,6 +54,11 @@ public final class Protocol {
 
     // 성정헌 작성: 귓속말
     public static final String WHISPER = "/WHISPER";
+    public static final String WHISPER_FROM = "/WHISPER_FROM";        // 서버 → 받는 사람
+    public static final String WHISPER_TO = "/WHISPER_TO";            // 서버 → 보낸 사람
+    public static final String WHISPER_HISTORY = "/WHISPER_HISTORY";  // 클라이언트 → 서버 (기록 텍스트로 보기)
+    /** 귓속말을 채팅 기록 파일에 저장할 때 내용 앞에 붙이는 표시 (1:1 메시지와 구분) */
+    public static final String WHISPER_TAG = "[귓속말] ";
 
     // 성정헌 작성: 친구 관리
     public static final String FRIEND_REQ = "/FRIEND_REQ";
